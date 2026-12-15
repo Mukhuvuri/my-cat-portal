@@ -1,5 +1,4 @@
 // DB, current and save() now come from firebase.js - LIVE SYNC
-// ===== USERNAME FIX - Old learners use "username", new use "user" - show BOTH =====
 function uname(u){ return (u && (u.user || u.username)) || 'No username'; }
 function ukey(u){ return (u && (u.user || u.username)) || ''; }
 function findUser(name){ return DB.users.find(x=> (x.user||x.username) === name); }
@@ -172,6 +171,13 @@ if(!current) return;
 if(current.role==='admin') openPage('adminSettings');
 else openPage('profile');
 }
+function learnerCard(l){
+  return `<div class="menu-card" onclick="viewLearnerProfile('${uname(l)}')" style="padding:14px 6px">
+    ${l.pic?`<img src="${l.pic}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 0 0 3px #e5e7eb;display:block;margin:0 auto">`:`<div style="width:110px;height:110px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:48px;margin:0 auto">👤</div>`}
+    <span style="font-size:18px;margin-top:10px;line-height:1.2">${l.surname||''} ${l.name||''}</span>
+    <span style="font-size:13px;color:#64748b;font-weight:normal;margin-top:2px">Tap to View Profile</span>
+  </div>`;
+}
 function openPage(p){
 if(p==='adminSettings' && current && current.role!=='admin'){
 alert('Learners cannot access Admin Settings - Opening My Profile instead');
@@ -201,19 +207,18 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <label>New Password</label><input id="adminNewPass" type="password" placeholder="New Password">
 <button onclick="saveAdmin()">Save Admin Profile</button>
 <h3>My Posted Material - Delete Per Task</h3>${listMyMaterial()}</div>
-<div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2>${myPendingLearners().map(l=>`<div class="pending-box">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - ${l.grade}<br><b>Username: ${uname(l)}</b><br>Cell: ${l.cell} - Email: ${l.email}<br>Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''}<br><button class="green" onclick="approveLearner('${uname(l)}')">✅ Approve Learner</button><button class="red" onclick="rejectLearner('${uname(l)}')">❌ Reject Learner</button><button class="dark" onclick="viewLearnerProfile('${uname(l)}')">👤 View Profile</button></div>`).join('')||'<p>No pending applications</p>'}<h3>Rejected Applications</h3>${myRejectedLearners().map(l=>`<div class="note"><b>${l.surname} ${l.name}</b> - ${l.grade} - <b>Username: ${uname(l)}</b> - REJECTED <button class="green" onclick="approveLearner('${uname(l)}')">Approve Now</button> <button class="red" onclick="deleteUser('${uname(l)}')">Delete</button> <button class="dark" onclick="viewLearnerProfile('${uname(l)}')">👤 View Profile</button></div>`).join('')||'<p>None</p>'}</div>
+<div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2><div class="grid">${myPendingLearners().map(l=>learnerCard(l)).join('')}</div>${myPendingLearners().length?'<p style="text-align:center;color:#64748b">Tap photo to see full info + Approve / Reject</p>':'<p>No pending applications</p>'}<h3>Rejected Applications</h3><div class="grid">${myRejectedLearners().map(l=>learnerCard(l)).join('')}</div>${myRejectedLearners().length?'':'<p>None</p>'}</div>
 <div class="card"><h2>Admin Details - Add Teacher (Teacher does NOT use Registration Form)</h2>
 <label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
 <input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
 <label>Grades - Tick MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
 <input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject"><input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
 ${myAdmins().filter(t=>ukey(t)!==ukey(current)).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - <b>Username: ${uname(t)}</b> - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+uname(t), getUserGrades(t))}<button onclick="updateTeacherGrades('${uname(t)}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${uname(t)}"><button onclick="changeAdminPass('${uname(t)}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${uname(t)}')">Unlock</button><button class="red" onclick="deleteUser('${uname(t)}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
-<div class="card"><h2>Learners Details - Approved Only - Grade</h2>${myLearners().map(l=>`<div class="note">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - Grade: ${l.grade||'No Grade'}<br><b>Username: ${uname(l)}</b> - Cell ${l.cell} - ${l.email} - Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''} - ${l.locked?'LOCKED':'Active'} - ✅ Approved<br><button class="dark" onclick="viewLearnerProfile('${uname(l)}')">👤 View Profile - Same as Main Profile</button><br><label>Grade - Change Learner Grade</label><select id="lg_${uname(l)}">${gradeOptions(l.grade)}</select><button onclick="updateLearnerGrade('${uname(l)}')">Update Learner Grade</button><br><label>Reset Username</label><input id="ru_${uname(l)}" placeholder="New Username for ${uname(l)}"><button class="orange" onclick="resetLearnerUsername('${uname(l)}')">🔄 Reset Username</button><br><label>Reset Password - Show / Hide</label><div style="display:flex;gap:6px"><input id="lp_${uname(l)}" type="password" placeholder="New Password for ${uname(l)}" style="flex:1"><button style="width:60px" onclick="togglePass('lp_${uname(l)}')">👁️</button></div><button onclick="setTempPass('${uname(l)}')">Change Learner Password</button><button class="grey" onclick="unlockUser('${uname(l)}')">Unlock</button><button class="red" onclick="deleteUser('${uname(l)}')">Delete Learner</button></div>`).join('')||'<p>No approved learners yet</p>'}</div>`;
+<div class="card"><h2>Learners Details - Tap Photo to View Full Profile</h2><div class="grid">${myLearners().map(l=>learnerCard(l)).join('')}</div>${myLearners().length?'':'<p>No approved learners yet</p>'}</div>`;
 }
 if(p==='learnerProfile'){
   let l = window.viewLearner;
   if(!l){ a.innerHTML=`<div class="card"><p>Learner not found</p><button onclick="openPage('adminSettings')">Back</button></div>`; return; }
-  // Refresh from DB to get latest data (in case username changed)
   let fresh = findUser(uname(l)); if(fresh) { l = fresh; window.viewLearner = fresh; }
   a.innerHTML=`<div class="card"><h2>Learner Profile - Admin View</h2>
   <div class="profile-header"><div class="profile-wrap">${l.pic?`<img class="profile-big" src="${l.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('viewPic').click()">📷</div></div><div class="profile-name">${l.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${l.name} • ${l.grade} • ${l.school} • Learner</p><p class="profile-sub"><b>Username: ${uname(l)}</b></p></div>
@@ -225,6 +230,8 @@ if(p==='learnerProfile'){
   <p><b>Email:</b> ${l.email||''}</p>
   <p><b>Parent:</b> ${l.parentSurname||''} ${l.parentName||''} (${l.parentRel||''}) - ${l.parentCell||''} Alt: ${l.parentAlt||''}</p>
   <p><b>Status:</b> ${l.status||'Approved'} - ${l.locked?'LOCKED':'Active'}</p>
+  ${l.status==='Pending'?`<button class="green" onclick="approveLearner('${uname(l)}')">✅ Approve Learner</button><button class="red" onclick="rejectLearner('${uname(l)}')">❌ Reject Learner</button>`:''}
+  ${l.status==='Rejected'?`<button class="green" onclick="approveLearner('${uname(l)}')">✅ Approve Now</button>`:''}
   <label>Profile Picture - Admin can change</label><input id="viewPic" type="file" accept="image/*" onchange="changeLearnerPic('${uname(l)}', this)">
   <label>Grade - Change Learner Grade</label><select id="lg_${uname(l)}">${gradeOptions(l.grade)}</select><button onclick="updateLearnerGrade('${uname(l)}')">Update Learner Grade</button>
   <label>Reset Username</label><input id="ru_${uname(l)}" placeholder="New Username for ${uname(l)}"><button class="orange" onclick="resetLearnerUsername('${uname(l)}')">🔄 Reset Username</button>
@@ -356,8 +363,8 @@ function addTeacher(){try{let cell=tCell.value?formatCell(tCell.value):'';let tg
 function changeAdminPass(user,i){let np=document.getElementById('tp'+i).value;let u=findUser(user);if(u){u.pass=np;u.password=np;} save();alert('Admin Password Changed')}
 function updateTeacherGrades(user){let g=getSelectedGrades('tg_'+user);let u=findUser(user);if(u){u.grades=g;u.grade=g[0]==='All Grades'?'':g[0];} save();alert('Teacher Grades Updated to '+g.join(', '));openPage('adminSettings')}
 function updateLearnerGrade(user){let g=document.getElementById('lg_'+user).value;let u=findUser(user);if(u){u.grade=g;u.grades=[g];} save();alert('Learner Grade Updated to '+g);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
-function approveLearner(user){let u=findUser(user);if(u){u.status='Approved';u.approved=true;} save();alert('Approved ✅ '+(u?u.surname+' '+u.name:'')+' can now login');openPage('adminSettings')}
-function rejectLearner(user){if(!confirm('Reject '+user+'? They will NOT be able to login.'))return;let u=findUser(user);if(u){u.status='Rejected';u.approved=false;} save();alert('Rejected ❌ '+user);openPage('adminSettings')}
+function approveLearner(user){let u=findUser(user);if(u){u.status='Approved';u.approved=true;} save();alert('Approved ✅ '+(u?u.surname+' '+u.name:'')+' can now login');if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
+function rejectLearner(user){if(!confirm('Reject '+user+'? They will NOT be able to login.'))return;let u=findUser(user);if(u){u.status='Rejected';u.approved=false;} save();alert('Rejected ❌ '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
 function setTempPass(user){let np=document.getElementById('lp_'+user).value;if(!np) return alert('Type New Password first');let u=findUser(user);if(u){u.pass=np;u.password=np;} save();alert('Learner Password Changed to: '+np);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
 function togglePass(id){
   let el=document.getElementById(id);
