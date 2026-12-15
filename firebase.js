@@ -1,5 +1,4 @@
 // ===== LEARNER PORTAL - FIREBASE ONLY =====
-// If Sync says Offline, edit ONLY this file
 const firebaseConfig = {
   apiKey: "AIzaSyCbrhyddNrOnz58VHsogepQ6uK5fB7oH1M",
   authDomain: "my-cat-portal.firebaseapp.com",
@@ -36,6 +35,7 @@ async function loadCloud(){
   if(!db){
     DB = JSON.parse(localStorage.getItem('portalDB')||'null') || defaultDB();
     if(typeof fillSchools === 'function') fillSchools();
+    if(typeof tryAutoLogin === 'function') tryAutoLogin();
     return;
   }
   try{
@@ -50,6 +50,7 @@ async function loadCloud(){
     if(!DB.patSubs) DB.patSubs=[];
     if(!DB.assignSubs) DB.assignSubs=[];
     if(typeof fillSchools === 'function') fillSchools();
+    if(typeof tryAutoLogin === 'function') tryAutoLogin();
     let s = document.getElementById("syncStatus");
     if(s) s.innerText = "☁️ Sync: Connected ✅";
     db.collection("portal").doc("main").onSnapshot(snap=>{
@@ -58,20 +59,27 @@ async function loadCloud(){
       if(!d.data) return;
       let newDB = JSON.parse(d.data);
       if(JSON.stringify(newDB) === JSON.stringify(DB)) return;
+      let oldPic = current ? current.pic : null;
       DB = newDB;
       try{ localStorage.setItem('portalDB', JSON.stringify(DB)); }catch(e){}
       if(typeof fillSchools === 'function') fillSchools();
       if(current){
         let fresh = DB.users.find(u=>u.user===current.user);
         if(fresh) current = fresh;
-        if(typeof updateGreeting === 'function') updateGreeting();
-        if(typeof renderDash === 'function') renderDash();
+        if(current.pic !== oldPic){
+          if(typeof updateGreeting === 'function') updateGreeting();
+        }
+        let dash = document.getElementById('dashPage');
+        if(dash && !dash.classList.contains('hidden')){
+          if(typeof renderDash === 'function') renderDash();
+        }
       }
     });
   }catch(e){
     console.log("loadCloud fail", e);
     DB = JSON.parse(localStorage.getItem('portalDB')||'null') || defaultDB();
     if(typeof fillSchools === 'function') fillSchools();
+    if(typeof tryAutoLogin === 'function') tryAutoLogin();
     let s = document.getElementById("syncStatus");
     if(s) s.innerText = "⚠️ Sync: Offline - using local data";
   }

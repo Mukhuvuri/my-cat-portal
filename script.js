@@ -14,7 +14,26 @@ function myPendingLearners(){return DB.users.filter(u=>u.role==='learner'&&sameS
 function myRejectedLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&u.status==='Rejected')}
 function myAdmins(){return DB.users.filter(u=>u.role==='admin'&&sameSchool(u.school,current.school))}
 function today(){return new Date().toISOString().slice(0,10)}
-function readPic(input,cb){let f=input.files[0];if(!f)return cb('');let r=new FileReader();r.onload=e=>cb(e.target.result);r.readAsDataURL(f)}
+function readPic(input,cb){
+  let f=input.files[0];if(!f)return cb('');
+  let r=new FileReader();
+  r.onload=e=>{
+    let img=new Image();
+    img.onload=()=>{
+      let canvas=document.createElement('canvas');
+      let max=300;
+      let w=img.width, h=img.height;
+      if(w>h){ if(w>max){ h=h*max/w; w=max; } }
+      else{ if(h>max){ w=w*max/h; h=max; } }
+      canvas.width=w; canvas.height=h;
+      canvas.getContext('2d').drawImage(img,0,0,w,h);
+      let small = canvas.toDataURL('image/jpeg', 0.7);
+      cb(small);
+    };
+    img.src=e.target.result;
+  };
+  r.readAsDataURL(f);
+}
 function gradeOptions(selected){let grades=['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];return `<option value="">-- Select Grade --</option>`+grades.map(g=>`<option ${selected===g?'selected':''}>${g}</option>`).join('')}
 function gradeCheckboxes(prefix,selectedGrades){
 let all=['All Grades','Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];
@@ -62,18 +81,21 @@ return `Hello ${u.name} ${u.surname||''} - ${u.grade||''} - ${u.school||''} - Le
 function updateGreeting(){
 document.getElementById('welcomeText').innerText=getGreeting(current);
 let tp=document.getElementById('topPic');let ph=document.getElementById('topPicPlaceholder');
-if(current.pic){tp.src=current.pic;tp.style.display='block';if(ph)ph.style.display='none';}
+if(current.pic){
+  if(tp.src !== current.pic) tp.src = current.pic;
+  tp.style.display='block';if(ph)ph.style.display='none';
+}
 else{tp.style.display='none';if(ph)ph.style.display='flex';}
 updateChatBadge();
 }
 function updateChatBadge(){let b=document.getElementById('topChatBadge');if(!b||!current)return;let pending=DB.chats.filter(c=>sameSchool(c.school,current.school)&&!c.approved).length;if(current.role!=='learner'&&pending>0){b.innerText=pending;b.style.display='flex';}else{b.style.display='none';}}
 function previewAdminPic(input){
 if(!input.files[0])return;
-let r=new FileReader();r.onload=e=>{
-let img=document.getElementById('adminBigPic');if(img){img.src=e.target.result}
-let ph=document.getElementById('adminBigPlaceholder');if(ph){ph.outerHTML=`<img id="adminBigPic" class="profile-big" src="${e.target.result}">`}
-current.pic=e.target.result;let u=DB.users.find(x=>x.user===current.user);u.pic=e.target.result;save();updateGreeting();alert('Profile photo replaced ✅ - Saved!');
-};r.readAsDataURL(input.files[0])
+readPic(input, (small)=>{
+  let img=document.getElementById('adminBigPic');if(img){img.src=small}
+  let ph=document.getElementById('adminBigPlaceholder');if(ph){ph.outerHTML=`<img id="adminBigPic" class="profile-big" src="${small}">`}
+  current.pic=small;let u=DB.users.find(x=>x.user===current.user);u.pic=small;save();updateGreeting();alert('Profile photo replaced ✅ - Saved!');
+});
 }
 function register(){
 try{
@@ -105,9 +127,11 @@ if(u.pass!==loginPass.value){
 if(u.role==='learner'){u.failed=(u.failed||0)+1;if(u.failed>=3){u.locked=true;alert('Locked after 3 failed attempts. Ask Admin to Unlock.')}else alert('Wrong password. Attempt '+u.failed+'/3');save();return;}
 else{alert('Wrong password. Admin does not lock. Try again.');return;}
 }
-u.failed=0;save();current=u;authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
+u.failed=0;save();current=u;
+try{ sessionStorage.setItem('portalSession', u.user); }catch(e){}
+authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
 }
-function logout(){current=null;dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden')}
+function logout(){current=null;try{ sessionStorage.removeItem('portalSession'); }catch(e){} dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden')}
 function requestReset(){let u=DB.users.find(x=>x.user===forgotUser.value);if(!u)return alert('Username not found');DB.resets.push({user:u.user,school:u.school,newPass:forgotNew.value,status:'Pending'});save();alert('Request sent to Admin of '+u.school);show('loginBox','forgotBox')}
 function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
 function renderDash(){
@@ -139,7 +163,7 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <div class="camera-btn" onclick="document.getElementById('adminPic').click()">📷</div>
 </div>
 <div class="profile-name">${current.surname||'Surname'} <span class="verified-badge">✓</span></div>
-<p class="profile-sub">${current.title||'Mr'} ${current.name||''} ${current.name? getInitials(current.name):''} • ${getUserGrades(current).join(', ')||'Grade'} • ${current.school||'School'}</p>
+<p class="profile-sub">${current.title||'Mr'} ${current.name||''} ${current.name? getInitials(current.name):''} • ${getUserGrades(current).join(', ')||'Grade'} • ${current.school||'School'} • Username: ${current.user}</p>
 <p class="profile-sub">Tap 📷 to change profile photo - it saves automatically</p>
 </div>
 <input id="adminPic" type="file" accept="image/*" style="display:none" onchange="previewAdminPic(this)">
@@ -154,18 +178,18 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <label>New Password</label><input id="adminNewPass" type="password" placeholder="New Password">
 <button onclick="saveAdmin()">Save Admin Profile</button>
 <h3>My Posted Material - Delete Per Task</h3>${listMyMaterial()}</div>
-<div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2>${myPendingLearners().map(l=>`<div class="pending-box">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - ${l.grade} - ${l.user}<br>Cell: ${l.cell} - Email: ${l.email}<br>Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''}<br><button class="green" onclick="approveLearner('${l.user}')">✅ Approve Learner</button><button class="red" onclick="rejectLearner('${l.user}')">❌ Reject Learner</button></div>`).join('')||'<p>No pending applications</p>'}<h3>Rejected Applications</h3>${myRejectedLearners().map(l=>`<div class="note"><b>${l.surname} ${l.name}</b> - ${l.grade} - ${l.user} - REJECTED <button class="green" onclick="approveLearner('${l.user}')">Approve Now</button> <button class="red" onclick="deleteUser('${l.user}')">Delete</button></div>`).join('')||'<p>None</p>'}</div>
+<div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2>${myPendingLearners().map(l=>`<div class="pending-box">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - ${l.grade}<br><b>Username: ${l.user}</b><br>Cell: ${l.cell} - Email: ${l.email}<br>Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''}<br><button class="green" onclick="approveLearner('${l.user}')">✅ Approve Learner</button><button class="red" onclick="rejectLearner('${l.user}')">❌ Reject Learner</button></div>`).join('')||'<p>No pending applications</p>'}<h3>Rejected Applications</h3>${myRejectedLearners().map(l=>`<div class="note"><b>${l.surname} ${l.name}</b> - ${l.grade} - <b>Username: ${l.user}</b> - REJECTED <button class="green" onclick="approveLearner('${l.user}')">Approve Now</button> <button class="red" onclick="deleteUser('${l.user}')">Delete</button></div>`).join('')||'<p>None</p>'}</div>
 <div class="card"><h2>Admin Details - Add Teacher (Teacher does NOT use Registration Form)</h2>
 <label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
 <input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
 <label>Grades - Tick MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
 <input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject"><input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
-${myAdmins().filter(t=>t.user!==current.user).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - ${t.user} - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+t.user, getUserGrades(t))}<button onclick="updateTeacherGrades('${t.user}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${t.user}"><button onclick="changeAdminPass('${t.user}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${t.user}')">Unlock</button><button class="red" onclick="deleteUser('${t.user}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
-<div class="card"><h2>Learners Details - Approved Only - Grade</h2>${myLearners().map(l=>`<div class="note">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - Grade: ${l.grade||'No Grade'} - ${l.user} - Cell ${l.cell} - ${l.email} - Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''} - ${l.locked?'LOCKED':'Active'} - ✅ Approved<br><label>Grade - Change Learner Grade</label><select id="lg_${l.user}">${gradeOptions(l.grade)}</select><button onclick="updateLearnerGrade('${l.user}')">Update Learner Grade</button><br><input id="lp_${l.user}" type="password" placeholder="Temp Password"><button onclick="setTempPass('${l.user}')">Change Learner Password</button><button class="grey" onclick="unlockUser('${l.user}')">Unlock</button><button class="red" onclick="deleteUser('${l.user}')">Delete Learner</button></div>`).join('')||'<p>No approved learners yet</p>'}</div>`;
+${myAdmins().filter(t=>t.user!==current.user).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - <b>Username: ${t.user}</b> - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+t.user, getUserGrades(t))}<button onclick="updateTeacherGrades('${t.user}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${t.user}"><button onclick="changeAdminPass('${t.user}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${t.user}')">Unlock</button><button class="red" onclick="deleteUser('${t.user}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
+<div class="card"><h2>Learners Details - Approved Only - Grade</h2>${myLearners().map(l=>`<div class="note">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - Grade: ${l.grade||'No Grade'}<br><b>Username: ${l.user}</b> - Cell ${l.cell} - ${l.email} - Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''} - ${l.locked?'LOCKED':'Active'} - ✅ Approved<br><label>Grade - Change Learner Grade</label><select id="lg_${l.user}">${gradeOptions(l.grade)}</select><button onclick="updateLearnerGrade('${l.user}')">Update Learner Grade</button><br><input id="lp_${l.user}" type="password" placeholder="Temp Password"><button onclick="setTempPass('${l.user}')">Change Learner Password</button><button class="grey" onclick="unlockUser('${l.user}')">Unlock</button><button class="red" onclick="deleteUser('${l.user}')">Delete Learner</button></div>`).join('')||'<p>No approved learners yet</p>'}</div>`;
 }
 if(p==='profile'){
 a.innerHTML=`<div class="card"><h2>My Profile - All Registration Info</h2>
-<div class="profile-header"><div class="profile-wrap">${current.pic?`<img class="profile-big" src="${current.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('newPic').click()">📷</div></div><div class="profile-name">${current.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${current.name} • ${current.grade} • ${current.school} • Learner</p></div>
+<div class="profile-header"><div class="profile-wrap">${current.pic?`<img class="profile-big" src="${current.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('newPic').click()">📷</div></div><div class="profile-name">${current.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${current.name} • ${current.grade} • ${current.school} • Learner</p><p class="profile-sub"><b>Username: ${current.user}</b></p></div>
 <p><b>Name:</b> ${current.surname} ${current.name}</p><p><b>Username:</b> ${current.user}</p><p><b>School:</b> ${current.school}</p><p><b>Grade:</b> ${current.grade||''}</p><p><b>Cell:</b> ${current.cell||''}</p><p><b>Email:</b> ${current.email||''}</p><p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p><p><b>Status:</b> ${current.status||'Approved'}</p><label>Grade - Your Grade</label><select id="newGrade">${gradeOptions(current.grade)}</select><label>Update Cell (10 digits)</label><input id="newCell" value="" placeholder="Cell - 10 digits"><label>Profile Picture</label><input id="newPic" type="file" accept="image/*"><label>Change Password</label><input id="cpNew" type="password" placeholder="New Password"><button onclick="updateProfile()">Update Grade + Cell + Pic + Password</button></div>`;
 }
 if(p==='content'){
@@ -339,4 +363,20 @@ let w=window.open('','','width=800,height=600');w.document.write(html);w.documen
 }
 let txt=rows.map(r=>`${r.name},${r.grade},${r.score}`).join('\n');
 let blob=new Blob([type==='csv'?'Name,Grade,Score\n'+txt:txt],{type:'text/plain'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='marksheet.'+type;a.click();
+}
+function tryAutoLogin(){
+  if(!DB) return;
+  let savedUser = null;
+  try{ savedUser = sessionStorage.getItem('portalSession'); }catch(e){}
+  if(!savedUser) return;
+  let u = DB.users.find(x=>x.user===savedUser);
+  if(!u) return;
+  if(u.role==='learner' && u.status==='Rejected') return;
+  if(u.role==='learner' && u.status==='Pending') return;
+  current = u;
+  authPage.classList.add('hidden');
+  dashPage.classList.remove('hidden');
+  contentPage.classList.add('hidden');
+  updateGreeting();
+  renderDash();
 }
