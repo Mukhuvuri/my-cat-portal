@@ -1,0 +1,41 @@
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#dbeafe;padding:15px}
+h1,h2,h3{text-align:center;color:#1e3a8a}
+.card{background:#fff;border-radius:20px;padding:18px;margin:10px 0;box-shadow:0 4px 10px rgba(0,0,0,.1)}
+input,select,textarea,button{width:100%;padding:13px;margin:7px 0;border-radius:12px;border:1px solid #93c5fd;font-size:16px}
+input[type=checkbox]{width:20px;height:20px;margin:0 6px 0 0;padding:0}
+button{background:#2563eb;color:#fff;font-weight:bold;border:none;cursor:pointer}
+button.red{background:#ef4444}button.dark{background:#1e40af}button.green{background:#16a34a}button.grey{background:#64748b}
+button.orange{background:#f97316}
+.hidden{display:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:15px}
+.menu-card{background:#fff;border-radius:22px;padding:22px 10px;text-align:center;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.1)}
+.menu-card .icon{font-size:38px;display:block}
+.menu-card span{font-weight:bold;color:#1e3a8a;font-size:16px;display:block;margin-top:8px}
+.topbar{background:#fff;border-radius:20px;padding:12px 15px;text-align:left;font-weight:bold;color:#1e3a8a;display:flex;align-items:center;gap:12px}
+.top-pic{width:60px;height:60px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px #ddd;flex-shrink:0}
+.top-placeholder{background:#e5e7eb;align-items:center;justify-content:center;font-size:28px;color:#6b7280}
+.top-chat-icon{font-size:32px;background:#eff6ff;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #93c5fd}
+#topChatBtn{position:relative;flex-shrink:0}
+.top-chat-badge{position:absolute;top:-4px;right:-4px;background:#ef4444;color:#fff;font-size:12px;font-weight:bold;min-width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:2px}
+.sticky-back{position:sticky;top:0;z-index:1000;box-shadow:0 4px 10px rgba(0,0,0,.2);margin-top:0}
+#contentPage{padding-top:0}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+td,th{border:1px solid #ddd;padding:8px;text-align:left;font-size:14px}
+.note{border-left:5px solid #2563eb;background:#eff6ff;padding:12px;border-radius:12px;margin:8px 0}
+.pending-box{border-left:5px solid #f97316;background:#fff7ed;padding:12px;border-radius:12px;margin:8px 0}
+.grade-tag{background:#1e40af;color:#fff;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:bold;display:inline-block;margin:4px 0}
+.grade-box{background:#eff6ff;border:1px solid #93c5fd;border-radius:12px;padding:10px;margin:7px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grade-box label{display:flex;align-items:center;font-size:14px;font-weight:normal}
+.link{color:#2563eb;text-align:center;text-decoration:underline;cursor:pointer;font-weight:bold;margin:10px 0}
+img.prof{width:80px;height:80px;border-radius:50%;object-fit:cover}
+img.qimg{max-width:100%;border-radius:12px}
+.dropbox{border:3px dashed #2563eb;background:#eff6ff;border-radius:16px;padding:20px;text-align:center;margin:10px 0}
+.profile-header{text-align:center;padding:10px 0 5px 0;background:#f8fafc;border-radius:20px;margin-bottom:15px}
+.profile-wrap{position:relative;width:190px;height:190px;margin:10px auto 5px auto}
+.profile-big{width:190px;height:190px;border-radius:50%;object-fit:cover;border:6px solid #fff;box-shadow:0 0 0 4px #e5e7eb,0 4px 12px rgba(0,0,0,.15);background:#e5e7eb}
+.profile-placeholder{width:190px;height:190px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:70px;border:6px solid #fff;box-shadow:0 0 0 4px #e5e7eb,0 4px 12px rgba(0,0,0,.15)}
+.camera-btn{position:absolute;right:8px;bottom:12px;width:62px;height:62px;border-radius:50%;background:#000;color:#fff;border:4px solid #fff;display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.profile-name{font-size:38px;font-weight:500;color:#111;margin:8px 0 2px 0;display:flex;align-items:center;justify-content:center;gap:10px}
+.verified-badge{width:38px;height:38px;border-radius:50%;border:3px dashed #6b7280;display:inline-flex;align-items:center;justify-content:center;font-size:20px;color:#111;background:#fff}
+.profile-sub{color:#6b7280;font-size:16px;margin:2px 0}

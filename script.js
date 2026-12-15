@@ -1,0 +1,342 @@
+// DB, current and save() now come from firebase.js - LIVE SYNC
+function show(a,b){document.getElementById(a).classList.remove('hidden');document.getElementById(b).classList.add('hidden')}
+function showForgot(){show('forgotBox','loginBox')}
+function isStrong(p){return /[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9]/.test(p)}
+function sentenceCase(s){s=(s||'').trim().toLowerCase();return s?s[0].toUpperCase()+s.slice(1):''}
+function formatCell(v){v=(v||'').replace(/\D/g,'');if(v.length>10) throw new Error('Cell must not be more than 10 digits');if(v&&v[0]!=='0') throw new Error('Cell must start with 0');return v?'+27'+v.slice(1):''}
+function isValidEmail(e){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e||'')}
+function getSchools(){if(!DB) return [];return [...new Set(DB.users.filter(u=>u.role==='admin'&&u.school).map(u=>u.school))]}
+function fillSchools(){let s=document.getElementById('rSchoolSelect');if(!s)return;s.innerHTML='<option value="">-- Select School --</option>'+getSchools().map(x=>`<option>${x}</option>`).join('')+'<option value="NEW">Type New School...</option>'}
+function schoolSelectChange(){let v=document.getElementById('rSchoolSelect').value;if(v&&v!=='NEW')document.getElementById('rSchool').value=v;else if(v==='NEW')document.getElementById('rSchool').value=''}
+function sameSchool(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
+function myLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&(u.status==='Approved'||!u.status))}
+function myPendingLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&u.status==='Pending')}
+function myRejectedLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&u.status==='Rejected')}
+function myAdmins(){return DB.users.filter(u=>u.role==='admin'&&sameSchool(u.school,current.school))}
+function today(){return new Date().toISOString().slice(0,10)}
+function readPic(input,cb){let f=input.files[0];if(!f)return cb('');let r=new FileReader();r.onload=e=>cb(e.target.result);r.readAsDataURL(f)}
+function gradeOptions(selected){let grades=['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];return `<option value="">-- Select Grade --</option>`+grades.map(g=>`<option ${selected===g?'selected':''}>${g}</option>`).join('')}
+function gradeCheckboxes(prefix,selectedGrades){
+let all=['All Grades','Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];
+let sel=selectedGrades||[];
+return `<div class="grade-box">${all.map(g=>`<label><input type="checkbox" class="grade-chk-${prefix}" value="${g}" ${sel.includes(g)?'checked':''}> ${g}</label>`).join('')}</div>`;
+}
+function getSelectedGrades(prefix){
+let boxes=document.querySelectorAll('.grade-chk-'+prefix+':checked');
+let vals=[...boxes].map(b=>b.value);
+if(vals.includes('All Grades')||vals.length===0) return ['All Grades'];
+return vals;
+}
+function getUserGrades(u){
+if(u.grades&&Array.isArray(u.grades)&&u.grades.length) return u.grades;
+if(u.grade) return [u.grade];
+return [];
+}
+function getItemGrades(item){
+if(item.grades&&Array.isArray(item.grades)) return item.grades;
+if(item.grade) return [item.grade];
+return ['All Grades'];
+}
+function gradeTagMulti(item){
+let gs=getItemGrades(item);
+return gs.map(g=>`<span class="grade-tag">For: ${g}</span>`).join(' ');
+}
+function canSee(item){
+if(current.role!=='learner')return true;
+let gs=getItemGrades(item);
+if(gs.includes('All Grades'))return true;
+return gs.includes(current.grade);
+}
+function filterByGrade(list){if(current.role!=='learner')return list;return list.filter(canSee)}
+function getInitials(name){return (name||'').trim()? (name.trim()[0].toUpperCase()):''}
+function getGreeting(u){
+if(!u) return 'Hello';
+if(u.role==='admin'){
+let title=u.title||'Mr';let surname=u.surname||'';let initial=getInitials(u.name);let schoolPart=u.school?` - ${u.school}`:'';let ug=getUserGrades(u);let gradePart=ug.length?` - ${ug.join(', ')}`:'';
+if(!surname) return `Hello ${title} - Please update your Name, Surname, Grade and School in Admin Settings${schoolPart}`;
+return `Hello ${title} ${surname} ${initial}${gradePart}${schoolPart}`;
+}else{
+return `Hello ${u.name} ${u.surname||''} - ${u.grade||''} - ${u.school||''} - Learner`;
+}
+}
+function updateGreeting(){
+document.getElementById('welcomeText').innerText=getGreeting(current);
+let tp=document.getElementById('topPic');let ph=document.getElementById('topPicPlaceholder');
+if(current.pic){tp.src=current.pic;tp.style.display='block';if(ph)ph.style.display='none';}
+else{tp.style.display='none';if(ph)ph.style.display='flex';}
+updateChatBadge();
+}
+function updateChatBadge(){let b=document.getElementById('topChatBadge');if(!b||!current)return;let pending=DB.chats.filter(c=>sameSchool(c.school,current.school)&&!c.approved).length;if(current.role!=='learner'&&pending>0){b.innerText=pending;b.style.display='flex';}else{b.style.display='none';}}
+function previewAdminPic(input){
+if(!input.files[0])return;
+let r=new FileReader();r.onload=e=>{
+let img=document.getElementById('adminBigPic');if(img){img.src=e.target.result}
+let ph=document.getElementById('adminBigPlaceholder');if(ph){ph.outerHTML=`<img id="adminBigPic" class="profile-big" src="${e.target.result}">`}
+current.pic=e.target.result;let u=DB.users.find(x=>x.user===current.user);u.pic=e.target.result;save();updateGreeting();alert('Profile photo replaced ✅ - Saved!');
+};r.readAsDataURL(input.files[0])
+}
+function register(){
+try{
+if(!DB) return alert('Still connecting to cloud... wait 3 seconds and try again');
+let school=document.getElementById('rSchool').value.trim();if(!school)return alert('Enter Name of School');
+if(!isStrong(rPass.value))return alert('Password must have 1 uppercase, 1 lowercase, 1 number and 1 special character');
+if(rPass.value!==rConfirm.value)return alert('Passwords do not match');
+if(DB.users.find(u=>u.user===rUser.value))return alert('Username exists');
+if(!rCell.value.trim())return alert('Learner Cell is COMPULSORY - Enter 10 digits starting with 0');
+if(!rEmail.value.trim())return alert('Learner Email is COMPULSORY - Enter Email');
+if(!isValidEmail(rEmail.value.trim()))return alert('Enter a valid Email - e.g. learner@gmail.com');
+let cell=formatCell(rCell.value.trim());let pCell=rParentCell.value.trim()?formatCell(rParentCell.value.trim()):'';let pAlt=rParentAlt.value.trim()?formatCell(rParentAlt.value.trim()):'';
+if(cell&&DB.users.find(u=>u.role==='learner'&&u.cell===cell))return alert('This Learner Cell is already used');
+if(rEmail.value&&DB.users.find(u=>u.role==='learner'&&u.email===rEmail.value.trim()))return alert('This Learner Email is already used');
+readPic(document.getElementById('rPic'),pic=>{
+DB.users.push({name:sentenceCase(rName.value),surname:sentenceCase(rSurname.value),title:'',user:rUser.value,pass:rPass.value,role:'learner',school:school,grade:rGrade.value,grades:[rGrade.value],cell:cell,email:rEmail.value.trim(),pic:pic,parentName:sentenceCase(rParentName.value),parentSurname:sentenceCase(rParentSurname.value),parentRel:rParentRel.value,parentCell:pCell,parentAlt:pAlt,subject:'',failed:0,locked:false,status:'Pending'});
+save();alert('Application Sent ✅ - Wait for Admin of '+school+' to Approve you. You cannot login until Approved.');show('loginBox','registerBox');fillSchools();});
+}catch(e){alert(e.message)}
+}
+function login(){
+if(!DB) return alert('Still connecting to cloud... wait 3 seconds');
+let u=DB.users.find(x=>x.user===loginUser.value);if(!u)return alert('User not found');
+if(u.role==='learner'){
+if(u.status==='Pending')return alert('Your Application is still Pending. Wait for Admin to Approve you.');
+if(u.status==='Rejected')return alert('Your Application was Rejected by Admin. Please contact your School Admin.');
+}
+if(u.locked&&u.role==='learner')return alert('Locked after 3 failed attempts. Ask Admin to Unlock.');
+if(u.pass!==loginPass.value){
+if(u.role==='learner'){u.failed=(u.failed||0)+1;if(u.failed>=3){u.locked=true;alert('Locked after 3 failed attempts. Ask Admin to Unlock.')}else alert('Wrong password. Attempt '+u.failed+'/3');save();return;}
+else{alert('Wrong password. Admin does not lock. Try again.');return;}
+}
+u.failed=0;save();current=u;authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
+}
+function logout(){current=null;dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden')}
+function requestReset(){let u=DB.users.find(x=>x.user===forgotUser.value);if(!u)return alert('Username not found');DB.resets.push({user:u.user,school:u.school,newPass:forgotNew.value,status:'Pending'});save();alert('Request sent to Admin of '+u.school);show('loginBox','forgotBox')}
+function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
+function renderDash(){
+let ag=document.getElementById('adminGrid'),lg=document.getElementById('learnerGrid');ag.innerHTML='';lg.innerHTML='';
+if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Learner Questions',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('🔑','Password Reset Requests',`openPage('reset')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
+else lg.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
+updateChatBadge();
+}
+function backToDash(){contentPage.classList.add('hidden');dashPage.classList.remove('hidden')}
+function downloadDoc(key,idx){let item=DB[key][idx];if(!item.docData)return alert('No document');let a=document.createElement('a');a.href=item.docData;a.download=item.docName||'document';a.click()}
+function downloadPatSub(idx){let s=DB.patSubs[idx];let a=document.createElement('a');a.href=s.docData;a.download=s.docName||'PAT-submission';a.click()}
+function downloadAssignSub(idx){let s=DB.assignSubs[idx];let a=document.createElement('a');a.href=s.docData;a.download=s.docName||'Assignment-submission';a.click()}
+function topPicClick(){
+if(!current) return;
+if(current.role==='admin') openPage('adminSettings');
+else openPage('profile');
+}
+function openPage(p){
+if(p==='adminSettings' && current && current.role!=='admin'){
+alert('Learners cannot access Admin Settings - Opening My Profile instead');
+p='profile';
+}
+dashPage.classList.add('hidden');contentPage.classList.remove('hidden');let a=document.getElementById('contentArea');
+if(p==='adminSettings'){
+a.innerHTML=`<div class="card"><h2>Admin Settings</h2>
+<div class="profile-header">
+<div class="profile-wrap">
+${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:`<div id="adminBigPlaceholder" class="profile-placeholder">👤</div>`}
+<div class="camera-btn" onclick="document.getElementById('adminPic').click()">📷</div>
+</div>
+<div class="profile-name">${current.surname||'Surname'} <span class="verified-badge">✓</span></div>
+<p class="profile-sub">${current.title||'Mr'} ${current.name||''} ${current.name? getInitials(current.name):''} • ${getUserGrades(current).join(', ')||'Grade'} • ${current.school||'School'}</p>
+<p class="profile-sub">Tap 📷 to change profile photo - it saves automatically</p>
+</div>
+<input id="adminPic" type="file" accept="image/*" style="display:none" onchange="previewAdminPic(this)">
+<label>Title</label><select id="adminTitle"><option ${current.title==='Mr'?'selected':''}>Mr</option><option ${current.title==='Mrs'?'selected':''}>Mrs</option><option ${current.title==='Ms'?'selected':''}>Ms</option><option ${current.title==='Miss'?'selected':''}>Miss</option><option ${current.title==='Dr'?'selected':''}>Dr</option><option ${current.title==='Prof'?'selected':''}>Prof</option></select>
+<label>Admin Surname</label><input id="adminSurname" value="${current.surname||''}" placeholder="Surname - e.g. Mathebula">
+<label>Admin Name</label><input id="adminName" value="${current.name}" placeholder="Name">
+<label>Grades - Tick MULTIPLE Grades You Teach</label>${gradeCheckboxes('admin', getUserGrades(current))}
+<label>Admin Cell * COMPULSORY (10 digits)</label><input id="adminCell" value="" placeholder="Cell - 10 digits">
+<label>Admin Email * COMPULSORY</label><input id="adminEmail" value="${current.email||''}" placeholder="Email">
+<label>Subject</label><input id="adminSubject" value="${current.subject||''}" placeholder="Subject">
+<label>Name of School - Type YOUR school here</label><input id="adminSchool" value="${current.school||''}" placeholder="Name of School">
+<label>New Password</label><input id="adminNewPass" type="password" placeholder="New Password">
+<button onclick="saveAdmin()">Save Admin Profile</button>
+<h3>My Posted Material - Delete Per Task</h3>${listMyMaterial()}</div>
+<div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2>${myPendingLearners().map(l=>`<div class="pending-box">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - ${l.grade} - ${l.user}<br>Cell: ${l.cell} - Email: ${l.email}<br>Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''}<br><button class="green" onclick="approveLearner('${l.user}')">✅ Approve Learner</button><button class="red" onclick="rejectLearner('${l.user}')">❌ Reject Learner</button></div>`).join('')||'<p>No pending applications</p>'}<h3>Rejected Applications</h3>${myRejectedLearners().map(l=>`<div class="note"><b>${l.surname} ${l.name}</b> - ${l.grade} - ${l.user} - REJECTED <button class="green" onclick="approveLearner('${l.user}')">Approve Now</button> <button class="red" onclick="deleteUser('${l.user}')">Delete</button></div>`).join('')||'<p>None</p>'}</div>
+<div class="card"><h2>Admin Details - Add Teacher (Teacher does NOT use Registration Form)</h2>
+<label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
+<input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
+<label>Grades - Tick MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
+<input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject"><input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
+${myAdmins().filter(t=>t.user!==current.user).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - ${t.user} - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+t.user, getUserGrades(t))}<button onclick="updateTeacherGrades('${t.user}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${t.user}"><button onclick="changeAdminPass('${t.user}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${t.user}')">Unlock</button><button class="red" onclick="deleteUser('${t.user}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
+<div class="card"><h2>Learners Details - Approved Only - Grade</h2>${myLearners().map(l=>`<div class="note">${l.pic?`<img class="prof" src="${l.pic}">`:''}<b>${l.surname} ${l.name}</b> - Grade: ${l.grade||'No Grade'} - ${l.user} - Cell ${l.cell} - ${l.email} - Parent: ${l.parentSurname} ${l.parentName} (${l.parentRel}) - ${l.parentCell} Alt: ${l.parentAlt||''} - ${l.locked?'LOCKED':'Active'} - ✅ Approved<br><label>Grade - Change Learner Grade</label><select id="lg_${l.user}">${gradeOptions(l.grade)}</select><button onclick="updateLearnerGrade('${l.user}')">Update Learner Grade</button><br><input id="lp_${l.user}" type="password" placeholder="Temp Password"><button onclick="setTempPass('${l.user}')">Change Learner Password</button><button class="grey" onclick="unlockUser('${l.user}')">Unlock</button><button class="red" onclick="deleteUser('${l.user}')">Delete Learner</button></div>`).join('')||'<p>No approved learners yet</p>'}</div>`;
+}
+if(p==='profile'){
+a.innerHTML=`<div class="card"><h2>My Profile - All Registration Info</h2>
+<div class="profile-header"><div class="profile-wrap">${current.pic?`<img class="profile-big" src="${current.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('newPic').click()">📷</div></div><div class="profile-name">${current.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${current.name} • ${current.grade} • ${current.school} • Learner</p></div>
+<p><b>Name:</b> ${current.surname} ${current.name}</p><p><b>Username:</b> ${current.user}</p><p><b>School:</b> ${current.school}</p><p><b>Grade:</b> ${current.grade||''}</p><p><b>Cell:</b> ${current.cell||''}</p><p><b>Email:</b> ${current.email||''}</p><p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p><p><b>Status:</b> ${current.status||'Approved'}</p><label>Grade - Your Grade</label><select id="newGrade">${gradeOptions(current.grade)}</select><label>Update Cell (10 digits)</label><input id="newCell" value="" placeholder="Cell - 10 digits"><label>Profile Picture</label><input id="newPic" type="file" accept="image/*"><label>Change Password</label><input id="cpNew" type="password" placeholder="New Password"><button onclick="updateProfile()">Update Grade + Cell + Pic + Password</button></div>`;
+}
+if(p==='content'){
+let all=DB.contents.filter(c=>sameSchool(c.school,current.school)&&today()>=c.appear);
+let list=filterByGrade(all);
+a.innerHTML=`<div class="card"><h2>Content - ${current.school} ${current.role==='learner'?` - ${current.grade}`:''}</h2>${current.role!=='learner'?`<input id="cTitle" placeholder="Title"><textarea id="cText" placeholder="Content"></textarea><label>Grades - Tick MULTIPLE Grades (Tick All Grades for everyone)</label>${gradeCheckboxes('c', getUserGrades(current))}<label>Upload Document (PDF / Word / Image)</label><input id="cFile" type="file"><input id="cAppear" type="date"><button onclick="addContent()">Add Content</button>`:''}${list.map(c=>`<div class="note"><b>${c.title}</b> ${gradeTagMulti(c)}<br>${c.text}<br>${c.docName?`<b>📄 ${c.docName}</b> <button class="green" onclick="downloadDoc('contents',${DB.contents.indexOf(c)})">⬇ Download</button>`:''} ${(current.role!=='learner')?`<button class="red" onclick="delItem('contents',${DB.contents.indexOf(c)})">Delete This</button>`:''}</div>`).join('')||'<p>No content for your grade</p>'}</div>`;
+}
+if(p==='quiz'){
+let all=DB.quizzes.filter(c=>sameSchool(c.school,current.school));
+let list=filterByGrade(all);
+if(current.role==='learner'){
+a.innerHTML=`<div class="card"><h2>Quiz - ${current.school} - ${current.grade}</h2>${list.map(q=>{let done=DB.results.find(r=>r.quizId===DB.quizzes.indexOf(q)&&r.learner===current.user);let avail=today()>=q.appear&&today()<=q.due;return `<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - Appear ${q.appear} Due ${q.due} - ${q.questions.length} Questions<br>${done?`<b>Already Completed - Score: ${done.score} / ${done.total}</b>`:(avail?`<button onclick="startQuiz(${DB.quizzes.indexOf(q)})">Start Quiz</button>`:`<i>Not available / Expired</i>`)}</div>`}).join('')||'<p>No quiz for your grade</p>'}</div>`;
+}else{
+a.innerHTML=`<div class="card"><h2>Create Quiz</h2><input id="qTitle" placeholder="Quiz Title"><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('q', getUserGrades(current))}<label>Appear Date</label><input id="qAppear" type="date"><label>Due Date</label><input id="qDue" type="date"><hr><h3>Add Question</h3><select id="qType"><option>MCQ</option><option>One Word</option><option>Picture</option><option>True/False</option><option>Short Question</option><option>Matching</option></select><input id="qQ" placeholder="Question"><input id="qA" placeholder="Option A / Column A"><input id="qB" placeholder="Option B / Column B"><input id="qC" placeholder="Option C"><input id="qD" placeholder="Option D"><input id="qCorrect" placeholder="Correct Answer"><input id="qPic" placeholder="Picture URL"><input id="qMarks" type="number" placeholder="Marks for this question"><button onclick="addQuestionToTemp()">Add Question to Quiz</button><button class="dark" onclick="addQuestionToTemp()">Next Question ➡️</button><div id="tempQs"></div><button class="green" onclick="saveQuiz()">Save Quiz</button><h3>Posted Quizzes</h3>${list.map(q=>`<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - ${q.questions.length} Questions <button class="red" onclick="delItem('quizzes',${DB.quizzes.indexOf(q)})">Delete This</button></div>`).join('')||'<p>No quiz</p>'}</div>`;window.tempQuestions=[];
+}
+}
+if(p==='assignment'){
+let all=DB.assignments.filter(c=>sameSchool(c.school,current.school));
+let list=filterByGrade(all);
+if(current.role!=='learner'){
+a.innerHTML=`<div class="card"><h2>Assignment</h2><input id="aTitle" placeholder="Title"><textarea id="aText" placeholder="Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('a', getUserGrades(current))}<label>Upload Document</label><input id="aFile" type="file"><label>Appear Date</label><input id="aAppear" type="date"><label>Due Date</label><input id="aDue" type="date"><button onclick="addAssign()">Create Assignment</button>
+<h3>Assignments Posted</h3>${list.map(c=>`<div class="note"><b>${c.title}</b> ${gradeTagMulti(c)} - Appear ${c.appear} Due ${c.due}<br>${c.text||''}<br>${c.docName?`<b>📄 ${c.docName}</b> <button class="green" onclick="downloadDoc('assignments',${DB.assignments.indexOf(c)})">⬇ Download</button>`:''} <button class="red" onclick="delItem('assignments',${DB.assignments.indexOf(c)})">Delete This</button></div>`).join('')||'<p>No assignment</p>'}
+<h3>Assignment Submissions from Learners</h3>${DB.assignSubs.filter(s=>sameSchool(s.school,current.school)).map(s=>`<div class="note"><b>${s.learner}</b> - ${s.date} - 📄 ${s.docName} <button class="green" onclick="downloadAssignSub(${DB.assignSubs.indexOf(s)})">⬇ Download Submission</button></div>`).join('')||'<p>No submissions yet</p>'}</div>`;
+}else{
+a.innerHTML=`<div class="card"><h2>Assignment - ${current.school} - ${current.grade}</h2>${list.map(c=>{
+let mySub=DB.assignSubs.find(s=>s.assignIdx===DB.assignments.indexOf(c)&&s.learner===current.user);
+return `<div class="note"><b>${c.title}</b> ${gradeTagMulti(c)} - Appear ${c.appear} Due ${c.due}<br>${c.text||''}<br>${c.docName?`<b>📄 ${c.docName}</b> <button class="green" onclick="downloadDoc('assignments',${DB.assignments.indexOf(c)})">⬇ Download Assignment</button>`:''}<br><br><div class="dropbox"><b>📥 ASSIGNMENT DROP BOX - Submit Your Assignment Here</b><br>${mySub?`<p>✅ Already Submitted: ${mySub.docName} on ${mySub.date}</p>`:`<input id="assignSub_${DB.assignments.indexOf(c)}" type="file"><button class="green" onclick="submitAssign(${DB.assignments.indexOf(c)})">Submit Assignment</button>`}</div></div>`}).join('')||'<p>No assignment for your grade</p>'}</div>`;
+}
+}
+if(p==='announce'){
+let all=DB.announcements.filter(c=>sameSchool(c.school,current.school));
+let list=filterByGrade(all);
+a.innerHTML=`<div class="card"><h2>Announcements ${current.role==='learner'?`- ${current.grade}`:''}</h2>${current.role!=='learner'?`<textarea id="anText" placeholder="Announcement"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('an', getUserGrades(current))}<button onclick="addAnnounce()">Post</button>`:''}${list.map(c=>`<div class="note">${gradeTagMulti(c)}<br>${c.text} ${(current.role!=='learner')?`<button class="red" onclick="delItem('announcements',${DB.announcements.indexOf(c)})">Delete This</button>`:''}</div>`).join('')||'<p>No announcements for your grade</p>'}</div>`;
+}
+if(p==='questions'){
+let list=DB.questions.filter(c=>sameSchool(c.school,current.school));
+a.innerHTML=`<div class="card"><h2>Ask Questions to Teacher/Admin</h2>${current.role==='learner'?`<textarea id="qq" placeholder="Ask..."></textarea><button onclick="askQ()">Send Question</button>`:''}${list.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text}</div>`).join('')||'<p>No questions</p>'}</div>`;
+}
+if(p==='chat'){
+let approved=DB.chats.filter(c=>sameSchool(c.school,current.school)&&c.approved);let pending=DB.chats.filter(c=>sameSchool(c.school,current.school)&&!c.approved);
+a.innerHTML=`<div class="card"><h2>Chat - Share Ideas</h2><p>Teacher/Admin must Approve before they show</p>${current.role==='learner'?`<textarea id="chatText" placeholder="Share idea..."></textarea><button onclick="sendChat()">Send for Approval</button>`:''}<h3>Approved</h3>${approved.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text}</div>`).join('')||'<p>None</p>'}${current.role!=='learner'?`<h3>Pending</h3>${pending.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text} <button class="green" onclick="approveChat(${DB.chats.indexOf(c)})">Approve</button> <button class="red" onclick="delItem('chats',${DB.chats.indexOf(c)})">Reject</button></div>`).join('')||'<p>None</p>'}`:''}</div>`;
+}
+if(p==='marksheet'){
+let rows=current.role!=='learner'?myLearners():[current];let total=rows.map(l=>{let s=DB.results.filter(x=>x.learner===l.user).reduce((a,b)=>a+b.score,0);return {name:l.surname+' '+l.name,grade:l.grade,score:s}}).map(r=>`<tr><td>${r.name}</td><td>${r.grade}</td><td>${r.score}</td></tr>`).join('');
+a.innerHTML=`<div class="card"><h2>Marksheet - ${current.school}</h2><table><tr><th>Name</th><th>Grade</th><th>Total</th></tr>${total||'<tr><td colspan=3>No data</td></tr>'}</table>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button onclick="downloadMarksheet('txt')">Download TXT</button><button onclick="downloadMarksheet('csv')">Download CSV</button>`:''}</div>`;
+}
+if(p==='reset'){
+let list=DB.resets.filter(r=>sameSchool(r.school,current.school));
+a.innerHTML=`<div class="card"><h2>Password Reset Requests</h2>${list.map(r=>`<p>${r.user} - ${r.status} <button onclick="approveReset(${DB.resets.indexOf(r)})">Approve</button></p>`).join('')||'<p>None</p>'}</div>`;
+}
+if(p==='notes'){
+let all=DB.notes.filter(n=>sameSchool(n.school,current.school));
+let list=filterByGrade(all);
+a.innerHTML=`<div class="card"><h2>Notes - ${current.school} ${current.role==='learner'?`- ${current.grade}`:''}</h2>${current.role!=='learner'?`<input id="nTitle" placeholder="Title"><textarea id="nText" placeholder="Note"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('n', getUserGrades(current))}<label>Upload Document</label><input id="nFile" type="file"><button onclick="addNote()">Add Note</button>`:''}${list.map(n=>`<div class="note"><b>${n.title}</b> ${gradeTagMulti(n)}<br>${n.text}<br>${n.docName?`<b>📄 ${n.docName}</b> <button class="green" onclick="downloadDoc('notes',${DB.notes.indexOf(n)})">⬇ Download</button>`:''} ${(current.role!=='learner')?`<button class="red" onclick="delItem('notes',${DB.notes.indexOf(n)})">Delete This</button>`:''}</div>`).join('')||'<p>No notes for your grade</p>'}</div>`;
+}
+if(p==='attendance'){
+let date=today();
+if(current.role!=='learner'){
+let filterGrade=window.attFilterGrade||'All Grades';
+let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
+a.innerHTML=`<div class="card"><h2>Attendance - ${current.school} - ${date}</h2><label>Show Grade</label><select id="attGradeFilter" onchange="window.attFilterGrade=this.value;openPage('attendance')"><option ${filterGrade==='All Grades'?'selected':''}>All Grades</option>${['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g=>`<option ${filterGrade===g?'selected':''}>${g}</option>`).join('')}</select><table><tr><th>Learner</th><th>Grade</th><th>Status</th></tr>${learners.map((l,i)=>`<tr><td>${l.surname} ${l.name}</td><td><span class="grade-tag">${l.grade||'No Grade'}</span></td><td><select id="att${i}"><option>Present</option><option>Absent</option></select></td></tr>`).join('')}</table><button onclick="saveAttendanceFiltered('${date}')">Save</button><h3>History</h3>${DB.attendance.filter(x=>sameSchool(x.school,current.school)).map(x=>`<p>${x.date} - ${x.learner} - ${x.grade||''} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`;
+}else{let mine=DB.attendance.filter(x=>x.learner===current.user);a.innerHTML=`<div class="card"><h2>My Attendance - ${current.grade}</h2>${mine.map(x=>`<p>${x.date} - ${x.grade||current.grade} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`}
+}
+if(p==='pat'){
+let all=DB.pats.filter(c=>sameSchool(c.school,current.school));
+let list=filterByGrade(all);
+if(current.role!=='learner'){
+a.innerHTML=`<div class="card"><h2>PAT - Practical Assessment Task - ${current.school}</h2><input id="patTitle" placeholder="PAT Title"><textarea id="patText" placeholder="PAT Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('pat', getUserGrades(current))}<label>Upload PAT Document</label><input id="patFile" type="file"><label>Appear Date</label><input id="patAppear" type="date"><label>Due Date</label><input id="patDue" type="date"><button onclick="addPat()">Create PAT</button>
+<h3>PATs Posted</h3>${list.map(pat=>`<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${pat.appear} Due ${pat.due}<br>${pat.text||''}<br>${pat.docName?`<b>📄 ${pat.docName}</b> <button class="green" onclick="downloadDoc('pats',${DB.pats.indexOf(pat)})">⬇ Download</button>`:''} <button class="red" onclick="delItem('pats',${DB.pats.indexOf(pat)})">Delete This</button></div>`).join('')||'<p>No PAT yet</p>'}
+<h3>PAT Submissions from Learners</h3>${DB.patSubs.filter(s=>sameSchool(s.school,current.school)).map(s=>`<div class="note"><b>${s.learner}</b> - ${s.date} - 📄 ${s.docName} <button class="green" onclick="downloadPatSub(${DB.patSubs.indexOf(s)})">⬇ Download Submission</button></div>`).join('')||'<p>No submissions yet</p>'}</div>`;
+}else{
+a.innerHTML=`<div class="card"><h2>PAT - ${current.school} - ${current.grade}</h2>${list.map(pat=>{
+let mySub=DB.patSubs.find(s=>s.patIdx===DB.pats.indexOf(pat)&&s.learner===current.user);
+return `<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${pat.appear} Due ${pat.due}<br>${pat.text||''}<br>${pat.docName?`<b>📄 ${pat.docName}</b> <button class="green" onclick="downloadDoc('pats',${DB.pats.indexOf(pat)})">⬇ Download PAT</button>`:''}<br><br><div class="dropbox"><b>📥 PAT DROP BOX - Submit Your PAT Here</b><br>${mySub?`<p>✅ Already Submitted: ${mySub.docName} on ${mySub.date}</p>`:`<input id="patSub_${DB.pats.indexOf(pat)}" type="file"><button class="green" onclick="submitPat(${DB.pats.indexOf(pat)})">Submit PAT</button>`}</div></div>`}).join('')||'<p>No PAT for your grade</p>'}</div>`;
+}
+}
+}
+let quizQ=null,quizIdx=0,quizAnswers=[];
+function startQuiz(idx){if(DB.results.find(r=>r.quizId===idx&&r.learner===current.user))return alert('Already Completed');quizQ=idx;quizIdx=0;quizAnswers=[];renderQuizQ()}
+function renderQuizQ(){
+let q=DB.quizzes[quizQ];let qq=q.questions[quizIdx];let a=document.getElementById('contentArea');let isLast=quizIdx===q.questions.length-1;
+a.innerHTML=`<div class="card"><h2>${q.title} - Question ${quizIdx+1} / ${q.questions.length}</h2><p><b>Type:</b> ${qq.type}</p>${qq.pic?`<img class="qimg" src="${qq.pic}">`:''}<p><b>${qq.question}</b></p>
+${qq.type==='True/False'?`<select id="qa"><option>True</option><option>False</option></select>`:qq.type==='MCQ'?`<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><p>A: ${qq.a}<br>B: ${qq.b}<br>C: ${qq.c}<br>D: ${qq.d}</p>`:qq.type==='Matching'?`<p>Column A: ${qq.a}<br>Column B: ${qq.b}</p><input id="qa" placeholder="Your matching answer">`:`<input id="qa" placeholder="Your answer">`}
+${isLast?`<button onclick="submitQuizFinal()">Submit</button>`:`<button onclick="nextQuizQ()">Next</button>`}<p>No Correct / Wrong shown while answering.</p></div>`;
+}
+function nextQuizQ(){quizAnswers.push(document.getElementById('qa').value.trim());quizIdx++;renderQuizQ()}
+function submitQuizFinal(){
+quizAnswers.push(document.getElementById('qa').value.trim());let q=DB.quizzes[quizQ];let score=0,total=0;
+q.questions.forEach((qq,i)=>{let m=Number(qq.marks||1);total+=m;let ans=(quizAnswers[i]||'').trim().toLowerCase();let cor=(qq.correct||'').trim().toLowerCase();if(ans===cor)score+=m});
+DB.results.push({quizId:quizQ,learner:current.user,score:score,total:total});save();alert('Submitted! Your Marks: '+score+' / '+total);openPage('quiz');
+}
+function addQuestionToTemp(){if(!window.tempQuestions)window.tempQuestions=[];if(!qQ.value)return alert('Enter Question first');window.tempQuestions.push({type:qType.value,question:qQ.value,a:qA.value,b:qB.value,c:qC.value,d:qD.value,correct:qCorrect.value,pic:qPic.value,marks:qMarks.value});document.getElementById('tempQs').innerHTML='<p>✅ Questions added: '+window.tempQuestions.length+' - Add NEXT question now, then Save Quiz</p>';qQ.value='';qA.value='';qB.value='';qC.value='';qD.value='';qCorrect.value='';qPic.value='';qMarks.value=''}
+function saveQuiz(){if(!window.tempQuestions||!window.tempQuestions.length)return alert('Add at least 1 question');DB.quizzes.push({title:qTitle.value,grades:getSelectedGrades('q'),grade:getSelectedGrades('q')[0],questions:window.tempQuestions,appear:qAppear.value||today(),due:qDue.value||today(),school:current.school,by:current.user});save();openPage('quiz')}
+function listMyMaterial(){let html='';['contents','quizzes','assignments','announcements','notes','pats'].forEach(k=>{DB[k].filter(x=>sameSchool(x.school,current.school)&&x.by===current.user).forEach(item=>{let label=item.title||item.text||'Item';html+=`<div class="note">${k}: <b>${label}</b> ${gradeTagMulti(item)} <button class="red" onclick="delItem('${k}',${DB[k].indexOf(item)})">Delete This Task</button></div>`})});return html||'<p>Not posted yet</p>'}
+function delItem(key,idx){if(!confirm('Delete this task?'))return;DB[key].splice(idx,1);save();alert('Deleted');backToDash()}
+function saveAdmin(){
+try{
+if(!adminCell.value.trim()&&!current.cell)return alert('Admin Cell is COMPULSORY - Enter 10 digits');
+if(!adminEmail.value.trim())return alert('Admin Email is COMPULSORY - Enter Email');
+if(!isValidEmail(adminEmail.value.trim()))return alert('Enter a valid Admin Email');
+let cell=adminCell.value.trim()?formatCell(adminCell.value.trim()):current.cell;
+current.title=document.getElementById('adminTitle').value;
+current.surname=sentenceCase(adminSurname.value);current.name=sentenceCase(adminName.value);
+let ag=getSelectedGrades('admin');current.grades=ag;current.grade=ag[0]==='All Grades'?'':ag[0];
+current.cell=cell;current.email=adminEmail.value;current.subject=adminSubject.value;current.school=adminSchool.value.trim();
+let u=DB.users.find(x=>x.user===current.user);Object.assign(u,current);
+if(adminNewPass.value){u.pass=adminNewPass.value;current.pass=u.pass}
+let picInput=document.getElementById('adminPic');
+if(picInput.files[0]){readPic(picInput,p=>{u.pic=p;current.pic=p;save();updateGreeting();alert('Admin Profile Saved - Top now shows: '+getGreeting(current));renderDash();openPage('adminSettings')});return}
+save();updateGreeting();alert('Admin Profile Saved - Top now shows: '+getGreeting(current));renderDash();openPage('adminSettings');
+}catch(e){alert(e.message)}
+}
+function updateProfile(){try{
+if(document.getElementById('newGrade').value){current.grade=document.getElementById('newGrade').value;let u=DB.users.find(x=>x.user===current.user);u.grade=current.grade}
+if(newCell.value){let np=formatCell(newCell.value.trim());current.cell=np;let u=DB.users.find(x=>x.user===current.user);u.cell=np}if(cpNew.value){current.pass=cpNew.value;let u=DB.users.find(x=>x.user===current.user);u.pass=cpNew.value}let picInput=document.getElementById('newPic');if(picInput.files[0]){readPic(picInput,p=>{current.pic=p;let u=DB.users.find(x=>x.user===current.user);u.pic=p;save();updateGreeting();alert('Profile Updated');openPage('profile')});return}save();updateGreeting();alert('Profile Updated');openPage('profile')}catch(e){alert(e.message)}}
+function addTeacher(){try{let cell=tCell.value?formatCell(tCell.value):'';let tg=getSelectedGrades('t');readPic(document.getElementById('tPic'),pic=>{DB.users.push({name:sentenceCase(tName.value),surname:sentenceCase(tSurname.value),title:document.getElementById('tTitle').value,user:tUser.value,pass:tPass.value,role:'admin',school:current.school,grades:tg,grade:tg[0]==='All Grades'?'':tg[0],cell:cell,email:tEmail.value,subject:tSubject.value,pic:pic,failed:0,locked:false,status:'Approved'});save();alert('Teacher Added (as Admin) - Grades: '+tg.join(', '));openPage('adminSettings')})}catch(e){alert(e.message)}}
+function changeAdminPass(user,i){let np=document.getElementById('tp'+i).value;let u=DB.users.find(x=>x.user===user);u.pass=np;save();alert('Admin Password Changed')}
+function updateTeacherGrades(user){let g=getSelectedGrades('tg_'+user);let u=DB.users.find(x=>x.user===user);u.grades=g;u.grade=g[0]==='All Grades'?'':g[0];save();alert('Teacher Grades Updated to '+g.join(', '));openPage('adminSettings')}
+function updateLearnerGrade(user){let g=document.getElementById('lg_'+user).value;let u=DB.users.find(x=>x.user===user);u.grade=g;u.grades=[g];save();alert('Learner Grade Updated to '+g);openPage('adminSettings')}
+function approveLearner(user){let u=DB.users.find(x=>x.user===user);u.status='Approved';save();alert('Approved ✅ '+u.surname+' '+u.name+' can now login');openPage('adminSettings')}
+function rejectLearner(user){if(!confirm('Reject '+user+'? They will NOT be able to login.'))return;let u=DB.users.find(x=>x.user===user);u.status='Rejected';save();alert('Rejected ❌ '+user);openPage('adminSettings')}
+function setTempPass(user){let np=document.getElementById('lp_'+user).value;let u=DB.users.find(x=>x.user===user);u.pass=np;save();alert('Learner Password Changed')}
+function unlockUser(user){let u=DB.users.find(x=>x.user===user);u.locked=false;u.failed=0;save();alert('Unlocked '+user);openPage('adminSettings')}
+function deleteUser(user){if(!confirm('Delete '+user+'?'))return;DB.users=DB.users.filter(x=>x.user!==user);save();openPage('adminSettings')}
+function addNote(){
+let f=document.getElementById('nFile');let grades=getSelectedGrades('n');
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.notes.push({title:nTitle.value,text:nText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,school:current.school,by:current.user});save();openPage('notes')};r.readAsDataURL(f.files[0]);}
+else{DB.notes.push({title:nTitle.value,text:nText.value,grades:grades,grade:grades[0],docName:'',docData:'',school:current.school,by:current.user});save();openPage('notes')}
+}
+function addContent(){
+let f=document.getElementById('cFile');let grades=getSelectedGrades('c');
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.contents.push({title:cTitle.value,text:cText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,school:current.school,by:current.user,appear:cAppear.value||today()});save();openPage('content')};r.readAsDataURL(f.files[0]);}
+else{DB.contents.push({title:cTitle.value,text:cText.value,grades:grades,grade:grades[0],docName:'',docData:'',school:current.school,by:current.user,appear:cAppear.value||today()});save();openPage('content')}
+}
+function addAssign(){
+let f=document.getElementById('aFile');let grades=getSelectedGrades('a');
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:current.user});save();openPage('assignment')};r.readAsDataURL(f.files[0]);}
+else{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:current.user});save();openPage('assignment')}
+}
+function addPat(){
+let f=document.getElementById('patFile');let grades=getSelectedGrades('pat');
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:current.user});save();openPage('pat')};r.readAsDataURL(f.files[0]);}
+else{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:current.user});save();openPage('pat')}
+}
+function submitAssign(assignIdx){
+let inp=document.getElementById('assignSub_'+assignIdx);if(!inp||!inp.files[0])return alert('Choose your Assignment file first - Drop Box');
+let f=inp.files[0];let r=new FileReader();r.onload=e=>{DB.assignSubs.push({assignIdx:assignIdx,learner:current.user,school:current.school,docName:f.name,docData:e.target.result,date:today()});save();alert('Assignment Submitted: '+f.name);openPage('assignment')};r.readAsDataURL(f);
+}
+function submitPat(patIdx){
+let inp=document.getElementById('patSub_'+patIdx);if(!inp||!inp.files[0])return alert('Choose your PAT file first - Drop Box');
+let f=inp.files[0];let r=new FileReader();r.onload=e=>{DB.patSubs.push({patIdx:patIdx,learner:current.user,school:current.school,docName:f.name,docData:e.target.result,date:today()});save();alert('PAT Submitted: '+f.name);openPage('pat')};r.readAsDataURL(f);
+}
+function addAnnounce(){let grades=getSelectedGrades('an');DB.announcements.push({text:anText.value,grades:grades,grade:grades[0],school:current.school,by:current.user});save();openPage('announce')}
+function askQ(){DB.questions.push({from:current.user,text:qq.value,school:current.school});save();openPage('questions')}
+function sendChat(){DB.chats.push({from:current.user,text:chatText.value,school:current.school,approved:false});save();alert('Sent for approval');openPage('chat')}
+function approveChat(idx){DB.chats[idx].approved=true;save();openPage('chat')}
+function approveReset(idx){let r=DB.resets[idx];let u=DB.users.find(x=>x.user===r.user);if(u)u.pass=r.newPass;r.status='Approved';save();alert('Approved');openPage('reset')}
+function saveAttendance(date){myLearners().forEach((l,i)=>{DB.attendance.push({learner:l.user,school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved')}
+function saveAttendanceFiltered(date){
+let filterGrade=window.attFilterGrade||'All Grades';
+let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
+learners.forEach((l,i)=>{DB.attendance.push({learner:l.user,school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved for '+filterGrade);
+}
+function downloadMarksheet(type){
+let learners=myLearners();
+let rows=learners.map(l=>{let s=DB.results.filter(x=>x.learner===l.user).reduce((a,b)=>a+b.score,0);return {name:l.surname+' '+l.name,grade:l.grade,score:s}});
+if(type==='print'){window.print();return;}
+if(type==='pdf'){
+let html=`<html><head><title>Marksheet - ${current.school}</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:8px}</style></head><body><h2>Marksheet - ${current.school} - ${getUserGrades(current).join(', ')}</h2><p>Hello ${current.title||''} ${current.surname||''}</p><table><tr><th>Name</th><th>Grade</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.grade}</td><td>${r.score}</td></tr>`).join('')}</table><p>Print this page and choose Save as PDF</p></body></html>`;
+let w=window.open('','','width=800,height=600');w.document.write(html);w.document.close();setTimeout(()=>{w.print()},500);return;
+}
+let txt=rows.map(r=>`${r.name},${r.grade},${r.score}`).join('\n');
+let blob=new Blob([type==='csv'?'Name,Grade,Score\n'+txt:txt],{type:'text/plain'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='marksheet.'+type;a.click();
+}
