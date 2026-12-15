@@ -295,9 +295,9 @@ function doRegister(){
   if(users.find(x=>x.username.toLowerCase()===username)){ showMsg("Username already taken"); return; }
   users.push({name,surname,grade,username,password:pass,cell,role:"learner"});
   currentUser = users[users.length-1];
-  saveLocal(); renderDash(); showMsg("✅ Account Created - Welcome " + name);
+  saveLocal(); saveCloud(); renderDash(); showMsg("✅ Account Created - Welcome " + name);
 }
-function doLogout(){ currentUser=null; saveLocal(); showPage("login"); }
+function doLogout(){ currentUser=null; saveLocal(); saveCloud(); showPage("login"); }
 function postAnnounce(){
   let t=document.getElementById("annTitle").value.trim();
   let m=document.getElementById("annMsg").value.trim();
@@ -305,7 +305,7 @@ function postAnnounce(){
   if(!t||!m){ showMsg("Fill title and message"); return; }
   announces.unshift({title:t, msg:m, grade:g, by: currentUser.name, date: new Date().toLocaleString()});
   document.getElementById("annTitle").value=""; document.getElementById("annMsg").value="";
-  saveLocal(); renderDash(); showMsg("✅ Posted - Learners will see it live 🔔");
+  saveLocal(); saveCloud(); renderDash(); showMsg("✅ Posted - Learners will see it live 🔔");
 }
 function renderAnnounceList(){
   let list = document.getElementById("annList");
@@ -342,7 +342,7 @@ function saveContent(){
   contents.unshift({type, grade, title, link, fileName: pendingContentFileName, fileData: pendingContentFileData, date: new Date().toLocaleString()});
   document.getElementById("contentTitle").value=""; document.getElementById("contentLink").value=""; document.getElementById("contentFile").value=""; document.getElementById("contentFileName").innerText="";
   pendingContentFileData=""; pendingContentFileName="";
-  saveLocal(); renderContentList(); showMsg("✅ Content Saved - Learners Notified");
+  saveLocal(); saveCloud(); renderContentList(); showMsg("✅ Content Saved - Learners Notified");
 }
 function renderContentList(){
   let list = document.getElementById("contentList");
@@ -398,7 +398,7 @@ function saveQuiz(){
   quizzes.unshift({title, grade, due, questions: currentQuizQuestions, date: new Date().toLocaleString()});
   currentQuizQuestions = [];
   document.getElementById("quizTitle").value=""; document.getElementById("quizDue").value=""; document.getElementById("qCount").innerText="Questions: 0";
-  saveLocal(); renderQuizList(); showMsg("✅ Quiz Saved - Learners Notified 🔔");
+  saveLocal(); saveCloud(); renderQuizList(); showMsg("✅ Quiz Saved - Learners Notified 🔔");
 }
 function renderQuizList(){
   let list = document.getElementById("quizList");
@@ -471,7 +471,7 @@ function saveTask(){
   tasks.unshift({type, title, grade, due, typed, link, fileName: pendingTaskFileName, fileData: pendingTaskFileData, date: new Date().toLocaleString()});
   document.getElementById("taskTitle").value=""; document.getElementById("taskDue").value=""; document.getElementById("taskTyped").value=""; document.getElementById("taskLink").value=""; document.getElementById("taskFile").value=""; document.getElementById("taskFileName").innerText="";
   pendingTaskFileData=""; pendingTaskFileName="";
-  saveLocal(); renderTaskList(); showMsg("✅ "+type+" Saved - Learners Notified 🔔");
+  saveLocal(); saveCloud(); renderTaskList(); showMsg("✅ "+type+" Saved - Learners Notified 🔔");
 }
 function renderTaskList(){
   let list = document.getElementById("taskList");
@@ -588,7 +588,7 @@ function submitPATPhase(phase, title){
   patSubmissions = patSubmissions.filter(s=>!(s.learnerUsername===currentUser.username && s.patTitle===title));
   patSubmissions.push({learner: currentUser.name+" "+currentUser.surname, learnerUsername: currentUser.username, grade: currentUser.grade, patTitle: title, phase, fileName: pendingPATFileName, link: pendingPATFileData ? "" : link, fileData: pendingPATFileData, date: new Date().toLocaleString(), mark: null});
   pendingPATFileData=""; pendingPATFileName="";
-  saveLocal(); renderPATDropbox(); showMsg("✅ "+phase+" Uploaded");
+  saveLocal(); saveCloud(); renderPATDropbox(); showMsg("✅ "+phase+" Uploaded");
 }
 function renderPATTeacherList(){
   let list = document.getElementById("patTeacherList");
