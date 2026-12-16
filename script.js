@@ -46,10 +46,7 @@ for(let i=0;i<all.length;i++){let g=all[i];let c=sel.includes(g)?' checked':'';b
 let label=formatGradeLabel(sel);
 return '<div style="position:relative"><button type="button" id="grade-btn-'+prefix+'" onclick="toggleGradeDrop(\''+prefix+'\')" style="width:100%;text-align:left">'+label+' ▼</button><div id="grade-drop-'+prefix+'" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #ccc;z-index:99;max-height:180px;overflow:auto">'+boxes+'</div></div>';
 }
-function toggleGradeDrop(prefix){
-let d=document.getElementById('grade-drop-'+prefix);
-if(!d) return;
-let open=d.style.display==='block';
+';
 document.querySelectorAll('[id^="grade-drop-"]').forEach(function(x){x.style.display='none';});
 d.style.display=open?'none':'block';
 }
@@ -182,13 +179,7 @@ readPic(document.getElementById('rPic'),pic=>{
 save();alert('Application Sent ✅ - Wait for Admin of '+school+' to Approve you. You cannot login until Approved.');show('loginBox','registerBox');fillSchools();});
 }catch(e){alert(e.message)}
 }
-function login(){
-if(!DB) return alert('Still connecting to cloud... wait 3 seconds');
-let u=findUser(loginUser.value);if(!u)return alert('User not found');
-let upass = u.pass || u.password;
-if(u.role==='learner'){
-if(u.status==='Pending')return alert('Your Application is still Pending. Wait for Admin to Approve you.');
-if(u.status==='Rejected')return alert('Your Application was Rejected by Admin. Please contact your School Admin.');
+lert('Your Application was Rejected by Admin. Please contact your School Admin.');
 }
 if(u.locked&&u.role==='learner')return alert('Locked after 3 failed attempts. Ask Admin to Unlock.');
 if(upass!==loginPass.value){
@@ -356,73 +347,35 @@ if(!chatHtml) chatHtml='<p>No messages yet - Be the first to share!</p>';
 let sendHtml='';if(current.role==='learner' || current.role!=='learner'){let rep='';if(window.replyToText){rep='<div class="note">Replying to: <b>'+window.replyToText+'</b> <button onclick="cancelReply()">Cancel</button></div>';}sendHtml=rep+'<textarea id="chatText" placeholder="Type reply or message..."></textarea><button onclick="sendChat()">Send</button>';}
 a.innerHTML='<div class="card"><h2>Chat - Share Ideas</h2><p>Messages show immediately - Reply to any message - Admin can delete</p>'+sendHtml+'<h3>Messages</h3>'+chatHtml+'</div>';
 }
+// *** NEW MARKSHEET - 100% PLAN - REPLACES OLD ONE ***
 if(p==='marksheet'){
-let rows=current.role!=='learner'?myLearners():[current];let total=rows.map(l=>{let s=DB.results.filter(x=>x.learner===ukey(l)).reduce((a,b)=>a+b.score,0);return {name:l.surname+' '+l.name,grade:l.grade,score:s,uname:uname(l)}}).map(r=>`<tr><td>${r.name}</td><td>${r.grade}</td><td>${r.uname}</td><td>${r.score}</td></tr>`).join('');
-a.innerHTML=`<div class="card"><h2>Marksheet - ${current.school}</h2><table><tr><th>Name</th><th>Grade</th><th>Username</th><th>Total</th></tr>${total||'<tr><td colspan=4>No data</td></tr>'}</table>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button onclick="downloadMarksheet('txt')">Download TXT</button><button onclick="downloadMarksheet('csv')">Download CSV</button>`:''}</div>`;
+let tasks=getMarksheetTasks();
+let rows=current.role!=='learner'?myLearners():[current];
+let data=rows.map((l,li)=>{
+  let cells=tasks.map(t=>getTaskMark(t,ukey(l)));
+  let ts=cells.reduce((a,c)=>a+(c?c.score:0),0);
+  let tt=cells.reduce((a,c)=>a+(c?c.total:0),0);
+  return {learner:l,li:li,cells:cells,ts:ts,tt:tt};
+});
+let head=`<tr><th>Surname and Name</th>${tasks.map(t=>`<th>${t.title}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
+let body=data.map(r=>{
+  let tds=r.cells.map((c,ti)=>{
+    let t=tasks[ti];
+    if(!c){
+      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / <input id="mmT_${ti}_${r.li}" type="number" placeholder="Total" style="width:55px"> <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td>-</td>`;
+      return `<td>-</td><td>-</td>`;
+    }
+    let pf=passFail(c.score,c.total);
+    let cls=pf==='Pass'?'color:green;font-weight:bold':'color:red;font-weight:bold';
+    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / <input id="mmT_${ti}_${r.li}" type="number" value="${c.total}" style="width:55px"> <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td style="${cls}">${pf}</td>`;
+    return `<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`;
+  }).join('');
+  return `<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
+}).join('');
+a.innerHTML=`<div class="card"><h2>Marksheet - ${current.school}</h2><p>Tasks in creation order - Assignment / PAT / Quiz as you gave them. Assignment marks are typed by you.</p><div style="overflow-x:auto"><table><tr>${head}</tr>${body}</table></div>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
 }
-if(p==='reset'){
-let list=DB.resets.filter(r=>sameSchool(r.school,current.school));
-a.innerHTML=`<div class="card"><h2>Password Reset Requests</h2>${list.map(r=>`<p>${r.user} - ${r.status} <button onclick="approveReset(${DB.resets.indexOf(r)})">Approve</button></p>`).join('')||'<p>None</p>'}</div>`;
-}
-if(p==='notes'){
-let all=DB.notes.filter(n=>sameSchool(n.school,current.school));
-let list=filterByGrade(all);
-a.innerHTML=`<div class="card"><h2>Notes - ${current.school} ${current.role==='learner'?`- ${current.grade}`:''}</h2>${current.role!=='learner'?`<input id="nTitle" placeholder="Title"><textarea id="nText" placeholder="Note"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('n', getUserGrades(current))}<label>Upload Document</label><input id="nFile" type="file"><button onclick="addNote()">Add Note</button>`:''}${list.map(n=>`<div class="note"><b>${n.title}</b> ${gradeTagMulti(n)}<br>${n.text}<br>${n.docName?`<b>📄 ${n.docName}</b> <button class="green" onclick="downloadDoc('notes',${DB.notes.indexOf(n)})">⬇ Download</button>`:''} ${(current.role!=='learner')?`<button class="red" onclick="delItem('notes',${DB.notes.indexOf(n)})">Delete This</button>`:''}</div>`).join('')||'<p>No notes for your grade</p>'}</div>`;
-}
-if(p==='attendance'){
-  let date=today();
-if(current.role!=='learner'){
-let filterGrade=window.attFilterGrade||'All Grades';
-let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
-a.innerHTML=`<div class="card"><h2>Attendance - ${current.school} - ${date}</h2><label>Show Grade</label><select id="attGradeFilter" onchange="window.attFilterGrade=this.value;openPage('attendance')"><option ${filterGrade==='All Grades'?'selected':''}>All Grades</option>${['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g=>`<option ${filterGrade===g?'selected':''}>${g}</option>`).join('')}</select><table><tr><th>Learner</th><th>Grade</th><th>Username</th><th>Status</th></tr>${learners.map((l,i)=>`<tr><td>${l.surname} ${l.name}</td><td><span class="grade-tag">${l.grade||'No Grade'}</span></td><td>${uname(l)}</td><td><select id="att${i}"><option>Present</option><option>Absent</option></select></td></tr>`).join('')}</table><button onclick="saveAttendanceFiltered('${date}')">Save</button><h3>History</h3>${DB.attendance.filter(x=>sameSchool(x.school,current.school)).map(x=>`<p>${x.date} - ${x.learner} - ${x.grade||''} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`;
-}else{let mine=DB.attendance.filter(x=>x.learner===ukey(current));a.innerHTML=`<div class="card"><h2>My Attendance - ${current.grade} - Username: ${uname(current)}</h2>${mine.map(x=>`<p>${x.date} - ${x.grade||current.grade} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`}
-}
-if(p==='pat'){
-let all=DB.pats.filter(c=>sameSchool(c.school,current.school));
-let list=filterByGrade(all);
-if(current.role!=='learner'){
-a.innerHTML=`<div class="card"><h2>PAT - Practical Assessment Task - ${current.school}</h2><input id="patTitle" placeholder="PAT Title"><textarea id="patText" placeholder="PAT Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('pat', getUserGrades(current))}<label>Upload PAT Document</label><input id="patFile" type="file"><label>Appear Date</label><input id="patAppear" type="date"><label>Due Date</label><input id="patDue" type="date"><button onclick="addPat()">Create PAT</button>
-<h3>PATs Posted</h3>${list.map(pat=>`<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${pat.appear} Due ${pat.due}<br>${pat.text||''}<br>${pat.docName?`<b>📄 ${pat.docName}</b> <button class="green" onclick="downloadDoc('pats',${DB.pats.indexOf(pat)})">⬇ Download</button>`:''} <button class="red" onclick="delItem('pats',${DB.pats.indexOf(pat)})">Delete This</button></div>`).join('')||'<p>No PAT yet</p>'}
-<h3>PAT Submissions from Learners</h3>${DB.patSubs.filter(s=>sameSchool(s.school,current.school)).map(s=>`<div class="note"><b>${s.learner}</b> - ${s.date} - 📄 ${s.docName} <button class="green" onclick="downloadPatSub(${DB.patSubs.indexOf(s)})">⬇ Download Submission</button></div>`).join('')||'<p>No submissions yet</p>'}</div>`;
-}else{
-a.innerHTML=`<div class="card"><h2>PAT - ${current.school} - ${current.grade}</h2>${list.map(pat=>{
-    let mySub=DB.patSubs.find(s=>s.patIdx===DB.pats.indexOf(pat)&&s.learner===ukey(current));
-return `<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${pat.appear} Due ${pat.due}<br>${pat.text||''}<br>${pat.docName?`<b>📄 ${pat.docName}</b> <button class="green" onclick="downloadDoc('pats',${DB.pats.indexOf(pat)})">⬇ Download PAT</button>`:''}<br><br><div class="dropbox"><b>📥 PAT DROP BOX - Submit Your PAT Here</b><br>${mySub?`<p>✅ Already Submitted: ${mySub.docName} on ${mySub.date}</p>`:`<input id="patSub_${DB.pats.indexOf(pat)}" type="file"><button class="green" onclick="submitPat(${DB.pats.indexOf(pat)})">Submit PAT</button>`}</div></div>`}).join('')||'<p>No PAT for your grade</p>'}</div>`;
-}
-}
-}
-let quizQ=null,quizIdx=0,quizAnswers=[];
-function shuffleArray(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=a[i];a[i]=a[j];a[j]=t;}return a;}
-function startQuiz(idx){if(DB.results.find(r=>r.quizId===idx&&r.learner===ukey(current)))return alert('Already Completed');quizQ=idx;quizIdx=0;quizAnswers=[];window.matchShuffledByQ={};renderQuizQ()}
-function renderQuizQ(){
-let q=DB.quizzes[quizQ];let qq=q.questions[quizIdx];let a=document.getElementById('contentArea');let isLast=quizIdx===q.questions.length-1;
-let matchHtml='';
-if(qq.type==='Matching'){let pairs=qq.pairs||[];let bShuffled=shuffleArray(pairs.map(p=>p.b));if(!window.matchShuffledByQ) window.matchShuffledByQ={};window.matchShuffledByQ[quizIdx]=bShuffled;matchHtml=`<p><b>Column A (Numbers):</b><br>${pairs.map((p,i)=>(i+1)+'. '+p.a).join('<br>')}</p><p><b>Column B (Letters - Shuffled):</b><br>${bShuffled.map((b,i)=>String.fromCharCode(65+i)+'. '+b).join('<br>')}</p><p>Write like: 1-A, 2-C, 3-B</p><input id="qa" placeholder="e.g. 1-A, 2-C">`;}
-a.innerHTML=`<div class="card"><h2>${q.title} - Question ${quizIdx+1} / ${q.questions.length}</h2><p><b>Type:</b> ${qq.type}</p>${qq.pic?`<img class="qimg" src="${qq.pic}">`:''}<p><b>${qq.question}</b></p>
-${qq.type==='True/False'?`<select id="qa"><option>True</option><option>False</option></select>`:qq.type==='MCQ'?`<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><p>A: ${qq.a}<br>B: ${qq.b}<br>C: ${qq.c}<br>D: ${qq.d}</p>`:qq.type==='Matching'?matchHtml:`<input id="qa" placeholder="Your answer">`}
-${isLast?`<button onclick="submitQuizFinal()">Submit</button>`:`<button onclick="nextQuizQ()">Next</button>`}<p>No Correct / Wrong shown while answering.</p></div>`;
-}
-function nextQuizQ(){quizAnswers.push(document.getElementById('qa').value.trim());quizIdx++;renderQuizQ()}
-function submitQuizFinal(){
-quizAnswers.push(document.getElementById('qa').value.trim());let q=DB.quizzes[quizQ];let score=0,total=0;
-q.questions.forEach((qq,i)=>{let m=Number(qq.marks||1);total+=m;let ans=(quizAnswers[i]||'').trim().toLowerCase();if(qq.type==='Matching'&&qq.pairs){let shuffled=(window.matchShuffledByQ||{})[i]||qq.pairs.map(p=>p.b);let map={};ans.split(',').forEach(part=>{let mm=part.trim().match(/^(\d+)\s*-\s*([a-z])/i);if(mm) map[mm[1]]=mm[2].toUpperCase();});let ok=0;qq.pairs.forEach((p,pi)=>{let want=String.fromCharCode(65+shuffled.indexOf(p.b));if(map[String(pi+1)]===want) ok++;});score+=m*ok/qq.pairs.length;}else{let cor=(qq.correct||'').trim().toLowerCase();if(ans===cor)score+=m;}});
-DB.results.push({quizId:quizQ,learner:ukey(current),score:score,total:total});save();alert('Submitted! Your Marks: '+score+' / '+total);openPage('quiz');
-}
-function updateQForm(){
-let t=document.getElementById('qType').value;
-document.getElementById('mcqBox').classList.toggle('hidden',t!=='MCQ');
-document.getElementById('tfBox').classList.toggle('hidden',t!=='True/False');
-document.getElementById('shortBox').classList.toggle('hidden',!(t==='One Word'||t==='Short Question'));
-document.getElementById('picBox').classList.toggle('hidden',t!=='Picture');
-let m=document.getElementById('matchBox');if(m) m.classList.toggle('hidden',t!=='Matching');
-}
-function addMatchRow(btn){let b=btn.parentElement.querySelector('tbody');let n=b.rows.length+1;let letters=['A','B','C','D','E','F','G','H','I','J'];let tr=document.createElement('tr');let td1=document.createElement('td');let td2=document.createElement('td');let i1=document.createElement('input');i1.className='mA';i1.placeholder='Column A - '+n+' e.g. CPU';i1.style.width='95%';let i2=document.createElement('input');i2.className='mB';i2.placeholder='Column B - '+letters[n-1]+' e.g. Brain';i2.style.width='95%';td1.appendChild(i1);td2.appendChild(i2);tr.appendChild(td1);tr.appendChild(td2);b.appendChild(tr);}
-function previewQPic(input){readPic(input,(small)=>{let img=document.getElementById('qPicPreview');img.src=small;img.style.display='block';img.dataset.data=small;});}
-function renderTempQs(){let box=document.getElementById('tempQs');if(!box)return;if(!window.tempQuestions||!window.tempQuestions.length){box.innerHTML='<p>No questions yet</p>';return;}box.innerHTML='<h3>Added Questions ('+window.tempQuestions.length+') - Click Edit on any question</h3>'+window.tempQuestions.map((qq,i)=>`<div class="note"><b>Q${i+1} [${qq.type}] (${qq.marks||1} marks)</b><br>${qq.question||''}${qq.pic?`<br><img src="${qq.pic}" style="width:100%;max-height:150px;object-fit:cover">`:''}<br>${qq.type==='MCQ'?`A:${qq.a} | B:${qq.b} | C:${qq.c} | D:${qq.d} | Correct:${qq.correct}`:qq.type==='True/False'?`Correct:${qq.correct}`:qq.type==='Matching'?`Pairs: ${(qq.pairs||[]).map((p,j)=>(j+1)+'. '+p.a+' -> '+p.b).join(' | ')}`:`Answer:${qq.correct}`}<br><button class="blue" onclick="editTempQ(${i})">✏️ Edit This Question</button> <button class="red" onclick="delTempQ(${i})">🗑️ Remove</button></div>`).join('');}
-function delTempQ(i){if(!confirm('Remove Q'+(i+1)+'?'))return;window.tempQuestions.splice(i,1);renderTempQs();}
-function editTempQ(i){let qq=window.tempQuestions[i];if(!qq)return;window.tempQuestions.splice(i,1);document.getElementById('qType').value=qq.type;document.getElementById('qQ').value=qq.question||'';document.getElementById('qMarks').value=qq.marks||1;if(qq.type==='MCQ'){document.getElementById('qA').value=qq.a||'';document.getElementById('qB').value=qq.b||'';document.getElementById('qC').value=qq.c||'';document.getElementById('qD').value=qq.d||'';document.getElementById('qCorrect').value=qq.correct||'A';}if(qq.type==='True/False'){document.getElementById('qCorrectTF').value=qq.correct||'True';}if(qq.type==='One Word'||qq.type==='Short Question'){document.getElementById('qCorrectShort').value=qq.correct||'';}if(qq.type==='Picture'){let img=document.getElementById('qPicPreview');if(img&&qq.pic){img.src=qq.pic;img.style.display='block';img.dataset.data=qq.pic;}let pq=document.getElementById('qPicQ');if(pq) pq.value=qq.question||'';}if(qq.type==='Matching'){let box=document.getElementById('matchBox');let tb=box.querySelector('tbody');tb.innerHTML='';(qq.pairs||[]).forEach(p=>{let tr=document.createElement('tr');let td1=document.createElement('td');let td2=document.createElement('td');let i1=document.createElement('input');i1.className='mA';i1.value=p.a;i1.style.width='95%';let i2=document.createElement('input');i2.className='mB';i2.value=p.b;i2.style.width='95%';td1.appendChild(i1);td2.appendChild(i2);tr.appendChild(td1);tr.appendChild(td2);tb.appendChild(tr);});}if(typeof updateQForm==='function') updateQForm();renderTempQs();window.scrollTo(0,0);alert('Now edit Q'+(i+1)+' at the top - then click Add Question to Quiz to put it back');}
 function addQuestionToTemp(){let t=document.getElementById('qType').value;let qQ=document.getElementById('qQ').value.trim();let m=document.getElementById('qMarks').value||1;if(t==='Picture'){let picEl=document.getElementById('qPicPreview');let pic=picEl?picEl.dataset.data||'':'';let pq=document.getElementById('qPicQ').value.trim();if(!pq&&!qQ) return alert('Type the Question first');if(!window.tempQuestions) window.tempQuestions=[];window.tempQuestions.push({type:t,question:pq||qQ,pic:pic,correct:document.getElementById('qCorrect').value||'',marks:m});document.getElementById('qQ').value='';if(document.getElementById('qPicQ')) document.getElementById('qPicQ').value='';if(picEl){picEl.style.display='none';picEl.dataset.data='';}if(typeof renderTempQs==='function') renderTempQs();alert('Question Added - Total: '+window.tempQuestions.length);return;}if(!qQ) return alert('Type the Question first');if(!window.tempQuestions) window.tempQuestions=[];if(t==='MCQ'){let a=document.getElementById('qA').value.trim();let b=document.getElementById('qB').value.trim();let c=document.getElementById('qC').value.trim();let d=document.getElementById('qD').value.trim();let cor=document.getElementById('qCorrect').value;if(!a||!b||!c||!d) return alert('Fill Option A, B, C, D');window.tempQuestions.push({type:t,question:qQ,a:a,b:b,c:c,d:d,correct:cor,marks:m});}else if(t==='True/False'){let cor=document.getElementById('qCorrectTF').value;window.tempQuestions.push({type:t,question:qQ,correct:cor,marks:m});}else if(t==='One Word'||t==='Short Question'){let cor=document.getElementById('qCorrectShort').value.trim();if(!cor) return alert('Type Correct Answer');window.tempQuestions.push({type:t,question:qQ,correct:cor,marks:m});}else if(t==='Matching'){let vis=null;let boxes=document.querySelectorAll('[id="matchBox"]');for(let i=0;i<boxes.length;i++){if(!boxes[i].classList.contains('hidden')){vis=boxes[i];}}if(!vis) return alert('Open Matching first');let pairs=[];let rows=vis.querySelectorAll('tbody tr');for(let i=0;i<rows.length;i++){let av=rows[i].querySelector('.mA').value.trim();let bv=rows[i].querySelector('.mB').value.trim();if(av&&bv) pairs.push({a:av,b:bv});}if(!pairs.length) return alert('Click + Add Row and fill Column A + Column B');window.tempQuestions.push({type:t,question:qQ,correct:'',pairs:pairs,marks:m});}else{window.tempQuestions.push({type:t,question:qQ,correct:'',marks:m});}document.getElementById('qQ').value='';let qa=document.getElementById('qA');if(qa) qa.value='';let qb=document.getElementById('qB');if(qb) qb.value='';let qc=document.getElementById('qC');if(qc) qc.value='';let qd=document.getElementById('qD');if(qd) qd.value='';let qs=document.getElementById('qCorrectShort');if(qs) qs.value='';let tbs=document.querySelectorAll('[id="matchBox"] tbody');for(let i=0;i<tbs.length;i++){tbs[i].innerHTML='';}if(typeof renderTempQs==='function') renderTempQs();if(typeof updateQForm==='function') updateQForm();alert('Question Added - Total: '+window.tempQuestions.length);}
-function saveQuiz(){if(!window.tempQuestions||!window.tempQuestions.length)return alert('Add at least 1 question');if(window.editingQuiz!==null&&window.editingQuiz!==undefined&&window.editingQuiz!==''){let old=DB.quizzes[window.editingQuiz];DB.quizzes[window.editingQuiz]={...old,title:qTitle.value,grades:getSelectedGrades('q'),qs:window.tempQuestions,questions:window.tempQuestions,appear:qAppear.value||old.appear||today(),due:qDue.value||old.due||today()};window.editingQuiz=null;window.tempQuestions=[];save();alert('Quiz Updated!');openPage('quiz');return;}DB.quizzes.push({title:qTitle.value,grades:getSelectedGrades('q'),grade:getSelectedGrades('q')[0],questions:window.tempQuestions,appear:qAppear.value||today(),due:qDue.value||today(),school:current.school,by:ukey(current)});window.tempQuestions=[];save();alert('Quiz Saved!');openPage('quiz');}
+function saveQuiz(){if(!window.tempQuestions||!window.tempQuestions.length)return alert('Add at least 1 question');if(window.editingQuiz!==null&&window.editingQuiz!==undefined&&window.editingQuiz!==''){let old=DB.quizzes[window.editingQuiz];DB.quizzes[window.editingQuiz]={...old,title:qTitle.value,grades:getSelectedGrades('q'),qs:window.tempQuestions,questions:window.tempQuestions,appear:qAppear.value||old.appear||today(),due:qDue.value||old.due||today()};window.editingQuiz=null;window.tempQuestions=[];save();alert('Quiz Updated!');openPage('quiz');return;}DB.quizzes.push({title:qTitle.value,createdAt:Date.now(),grades:getSelectedGrades('q'),grade:getSelectedGrades('q')[0],questions:window.tempQuestions,appear:qAppear.value||today(),due:qDue.value||today(),school:current.school,by:ukey(current)});window.tempQuestions=[];save();alert('Quiz Saved!');openPage('quiz');}
 function listMyMaterial(){let html='';['contents','quizzes','assignments','announcements','notes','pats'].forEach(k=>{DB[k].filter(x=>sameSchool(x.school,current.school)&&x.by===ukey(current)).forEach(item=>{let label=item.title||item.text||'Item';html+=`<div class="note">${k}: <b>${label}</b> ${gradeTagMulti(item)} <button class="red" onclick="delItem('${k}',${DB[k].indexOf(item)})">Delete This Task</button></div>`})});return html||'<p>Not posted yet</p>'}
 function delItem(key,idx){if(!confirm('Delete this task?'))return;DB[key].splice(idx,1);save();alert('Deleted');backToDash()}
 function editQuiz(i){try{let q=DB.quizzes[i];if(!q){alert('Quiz not found');return;}window.editingQuiz=i;window.tempQuestions=JSON.parse(JSON.stringify(q.qs||q.questions||[]));let t=document.getElementById('qTitle');if(t) t.value=q.title||'';let ap=document.getElementById('qAppear');if(ap&&q.appear) ap.value=q.appear;let du=document.getElementById('qDue');if(du&&q.due) du.value=q.due;if(typeof renderTempQs==='function') renderTempQs();window.scrollTo(0,0);alert('Editing: '+(q.title||'Quiz')+' - Questions loaded: '+window.tempQuestions.length);}catch(e){alert('Edit error: '+e.message);}}
@@ -476,6 +429,7 @@ function resetLearnerUsername(oldName){
   DB.questions.forEach(r=>{ if(r.from===oldName) r.from=newName; });
   DB.chats.forEach(r=>{ if(r.from===oldName) r.from=newName; });
   DB.resets.forEach(r=>{ if(r.user===oldName) r.user=newName; });
+  if(DB.manualMarks) DB.manualMarks.forEach(r=>{ if(r.learner===oldName) r.learner=newName; });
   u.user=newName; u.username=newName;
   if(current && ukey(current)===oldName){
     current.user=newName; current.username=newName;
@@ -484,7 +438,7 @@ function resetLearnerUsername(oldName){
   if(window.viewLearner && uname(window.viewLearner)===oldName){ window.viewLearner = u; }
   save();
   alert('Username Reset ✅\nOld: '+oldName+'\nNew: '+newName+'\nTell learner to login with NEW username.');
-  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerefile'); return; }
+  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerProfile'); return; }
   openPage('adminSettings');
 }
 function unlockUser(user){let u=findUser(user);if(u){u.locked=false;u.failed=0;} save();alert('Unlocked '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
@@ -501,13 +455,13 @@ else{DB.contents.push({title:cTitle.value,text:cText.value,grades:grades,grade:g
 }
 function addAssign(){
 let f=document.getElementById('aFile');let grades=getSelectedGrades('a');
-if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')};r.readAsDataURL(f.files[0]);}
-else{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')}
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.assignments.push({title:aTitle.value,createdAt:Date.now(),text:aText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')};r.readAsDataURL(f.files[0]);}
+else{DB.assignments.push({title:aTitle.value,createdAt:Date.now(),text:aText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')}
 }
 function addPat(){
 let f=document.getElementById('patFile');let grades=getSelectedGrades('pat');
-if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')};r.readAsDataURL(f.files[0]);}
-else{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')}
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.pats.push({title:patTitle.value,createdAt:Date.now(),text:patText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')};r.readAsDataURL(f.files[0]);}
+else{DB.pats.push({title:patTitle.value,createdAt:Date.now(),text:patText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')}
 }
 function submitAssign(assignIdx){
 let inp=document.getElementById('assignSub_'+assignIdx);if(!inp||!inp.files[0])return alert('Choose your Assignment file first - Drop Box');
@@ -523,7 +477,6 @@ function sendChat(){let rt=window.replyToText||'';DB.chats.push({from:ukey(curre
 function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
 function replyChat(idx){let c=DB.chats[idx];if(!c)return;window.replyToText=c.from+': '+c.text;openPage('chat');setTimeout(function(){let t=document.getElementById('chatText');if(t)t.focus();},100);}
 function cancelReply(){window.replyToText='';openPage('chat')}
-function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
 function approveChat(idx){DB.chats[idx].approved=true;save();openPage('chat')}
 function approveReset(idx){let r=DB.resets[idx];let u=findUser(r.user);if(u){u.pass=r.newPass;u.password=r.newPass;} r.status='Approved';save();alert('Approved');openPage('reset')}
 function saveAttendance(date){myLearners().forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved')}
@@ -532,16 +485,77 @@ let filterGrade=window.attFilterGrade||'All Grades';
 let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
 learners.forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved for '+filterGrade);
 }
-function downloadMarksheet(type){
-let learners=myLearners();
-let rows=learners.map(l=>{let s=DB.results.filter(x=>x.learner===ukey(l)).reduce((a,b)=>a+b.score,0);return {name:l.surname+' '+l.name,grade:l.grade,score:s,uname:uname(l)}});
-if(type==='print'){window.print();return;}
-if(type==='pdf'){
-let html=`<html><head><title>Marksheet - ${current.school}</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:8px}</style></head><body><h2>Marksheet - ${current.school} - ${getUserGrades(current).join(', ')}</h2><p>Hello ${current.title||''} ${current.surname||''}</p><table><tr><th>Name</th><th>Grade</th><th>Username</th><th>Total</th></tr>${rows.map(r=>`<tr><td>${r.name}</td><td>${r.grade}</td><td>${r.uname}</td><td>${r.score}</td></tr>`).join('')}</table><p>Print this page and choose Save as PDF</p></body></html>`;
-let w=window.open('','','width=800,height=600');w.document.write(html);w.document.close();setTimeout(()=>{w.print()},500);return;
+// --- NEW MARKSHEET HELPERS - 100% Plan ---
+function getMarksheetTasks(){
+  let list=[];
+  (DB.quizzes||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'quiz',idx:i,title:q.title||'Quiz',appear:q.appear||'',createdAt:q.createdAt||0}); });
+  (DB.assignments||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'assignment',idx:i,title:q.title||'Assignment',appear:q.appear||'',createdAt:q.createdAt||0}); });
+  (DB.pats||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'pat',idx:i,title:q.title||'PAT',appear:q.appear||'',createdAt:q.createdAt||0}); });
+  list.sort((a,b)=>{
+    let ca=a.createdAt||0, cb=b.createdAt||0;
+    if(ca&&cb&&ca!==cb) return ca-cb;
+    if(a.appear!==b.appear) return (a.appear||'').localeCompare(b.appear||'');
+    return a.idx-b.idx;
+  });
+  return list;
 }
-let txt=rows.map(r=>`${r.name},${r.grade},${r.uname},${r.score}`).join('\n');
-let blob=new Blob([type==='csv'?'Name,Grade,Username,Score\n'+txt:txt],{type:'text/plain'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='marksheet.'+type;a.click();
+function getTaskMark(t,learnerKey){
+  if(t.kind==='quiz'){
+    let r=(DB.results||[]).find(x=>x.quizId===t.idx&&x.learner===learnerKey);
+    if(!r) return null;
+    return {score:Number(r.score||0),total:Number(r.total||0)};
+  }
+  if(!DB.manualMarks) DB.manualMarks=[];
+  let m=DB.manualMarks.find(x=>x.kind===t.kind&&x.taskIdx===t.idx&&x.learner===learnerKey);
+  if(!m) return null;
+  return {score:Number(m.score||0),total:Number(m.total||0)};
+}
+function passFail(score,total){
+  let pct=window.PASS_PCT||40;
+  if(!total) return '-';
+  return (score/total*100)>=pct?'Pass':'Fail';
+}
+function saveManualMark(kind,taskIdx,learnerKey,ti,li){
+  let s=document.getElementById('mmS_'+ti+'_'+li);
+  let tt=document.getElementById('mmT_'+ti+'_'+li);
+  if(!s||!tt||s.value===''||tt.value==='') return alert('Type Mark AND Total first, e.g. 7 / 10');
+  let score=Number(s.value); let total=Number(tt.value);
+  if(!DB.manualMarks) DB.manualMarks=[];
+  let old=DB.manualMarks.find(x=>x.kind===kind&&x.taskIdx===taskIdx&&x.learner===learnerKey);
+  if(old){ old.score=score; old.total=total; } else { DB.manualMarks.push({kind:kind,taskIdx:taskIdx,learner:learnerKey,score:score,total:total,school:current.school}); }
+  save(); alert('Saved: '+score+' / '+total); openPage('marksheet');
+}
+function buildMarksheetData(){
+  let tasks=getMarksheetTasks();
+  let learners=current.role!=='learner'?myLearners():[current];
+  let rows=learners.map(l=>{
+    let cells=tasks.map(t=>getTaskMark(t,ukey(l)));
+    let ts=cells.reduce((a,c)=>a+(c?c.score:0),0);
+    let tt=cells.reduce((a,c)=>a+(c?c.total:0),0);
+    return {name:l.surname+' '+l.name,cells:cells,ts:ts,tt:tt};
+  });
+  return {tasks:tasks,rows:rows};
+}
+function downloadMarksheet(type){
+  let d=buildMarksheetData(); let tasks=d.tasks, rows=d.rows;
+  let head=`<tr><th>Surname and Name</th>${tasks.map(t=>`<th>${t.title}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
+  let body=rows.map(r=>{
+    let tds=r.cells.map(c=>{
+      if(!c) return `<td>-</td><td>-</td>`;
+      return `<td>${c.score} / ${c.total}</td><td>${passFail(c.score,c.total)}</td>`;
+    }).join('');
+    return `<tr><td>${r.name}</td>${tds}<td>${r.ts} / ${r.tt}</td></tr>`;
+  }).join('');
+  let table=`<table border="1" style="border-collapse:collapse;width:100%;font-family:Arial"><tr>${head}</tr>${body}</table>`;
+  if(type==='print'||type==='pdf'){
+    let html=`<html><head><title>Marksheet - ${current.school}</title><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}td,th{border:1px solid #000;padding:8px}</style></head><body><h2>Marksheet - ${current.school}</h2>${table}<p>${type==='pdf'?'Print this page and choose Save as PDF':''}</p></body></html>`;
+    let w=window.open('','','width=900,height=650'); w.document.write(html); w.document.close(); setTimeout(()=>{w.print()},500); return;
+  }
+  if(type==='excel'){
+    let xls=`<html><head><meta charset="utf-8"></head><body><h2>Marksheet - ${current.school}</h2>${table}</body></html>`;
+    let blob=new Blob([xls],{type:'application/vnd.ms-excel'});
+    let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='marksheet.xls'; a.click(); return;
+  }
 }
 function tryAutoLogin(){
   if(!DB) return;
