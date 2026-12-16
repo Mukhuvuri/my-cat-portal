@@ -37,15 +37,54 @@ function readPic(input,cb){
   };
   r.readAsDataURL(f);
 }
-function gradeOptions(selected){let grades=['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];return `<option value="">-- Select Grade --</option>`+grades.map(g=>`<option ${selected===g?'selected':''}>${g}</option>`).join('')}
+function gradeOptions(selected){let grades=['Grade 10','Grade 11','Grade 12'];return `<option value="">-- Select Grade --</option>`+grades.map(g=>`<option ${selected===g?'selected':''}>${g}</option>`).join('')}
 function gradeCheckboxes(prefix,selectedGrades){
-let all=['All Grades','Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'];
+let all=['All Grades','Grade 10','Grade 11','Grade 12'];
 let sel=selectedGrades||[];
-return `<div class="grade-box">${all.map(g=>`<label><input type="checkbox" class="grade-chk-${prefix}" value="${g}" ${sel.includes(g)?'checked':''}> ${g}</label>`).join('')}</div>`;
+let boxes='';
+for(let i=0;i<all.length;i++){let g=all[i];let c=sel.includes(g)?' checked':'';boxes=boxes+'<label style="display:block;padding:8px;border-bottom:1px solid #eee"><input type="checkbox" class="grade-chk-'+prefix+'" value="'+g+'"'+c+' onclick="updateGradeLabel(\''+prefix+'\', this)"> '+g+'</label>';}
+let label=formatGradeLabel(sel);
+return '<div style="position:relative"><button type="button" id="grade-btn-'+prefix+'" onclick="toggleGradeDrop(\''+prefix+'\')" style="width:100%;text-align:left">'+label+' ▼</button><div id="grade-drop-'+prefix+'" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #ccc;z-index:99;max-height:180px;overflow:auto">'+boxes+'</div></div>';
+}
+function toggleGradeDrop(prefix){
+let d=document.getElementById('grade-drop-'+prefix);
+if(!d) return;
+let open=d.style.display==='block';
+document.querySelectorAll('[id^="grade-drop-"]').forEach(function(x){x.style.display='none';});
+d.style.display=open?'none':'block';
+}
+function formatGradeLabel(vals){
+if(!vals||!vals.length) return '-- Select Grades --';
+if(vals.includes('All Grades')) return 'All Grades';
+let nums=[];
+for(let i=0;i<vals.length;i++){nums.push(vals[i].replace('Grade ','').trim());}
+return 'Grade '+nums.join(', ');
+}
+function updateGradeLabel(prefix, clicked){
+let boxes=document.querySelectorAll('.grade-chk-'+prefix);
+let allBox=null;
+for(let i=0;i<boxes.length;i++){if(boxes[i].value==='All Grades'){allBox=boxes[i];}}
+if(clicked && clicked.value==='All Grades'){
+let on=clicked.checked;
+for(let i=0;i<boxes.length;i++){boxes[i].checked=on;}
+}else if(clicked){
+let others=[];
+for(let i=0;i<boxes.length;i++){if(boxes[i].value!=='All Grades'){others.push(boxes[i]);}}
+let allTicked=true;
+for(let i=0;i<others.length;i++){if(!others[i].checked){allTicked=false;}}
+if(allBox){allBox.checked=allTicked;}
+}
+let vals=[];
+for(let i=0;i<boxes.length;i++){if(boxes[i].checked){vals.push(boxes[i].value);}}
+let btn=document.getElementById('grade-btn-'+prefix);
+if(btn){
+btn.innerText=formatGradeLabel(vals)+' ▼';
+}
 }
 function getSelectedGrades(prefix){
 let boxes=document.querySelectorAll('.grade-chk-'+prefix+':checked');
-let vals=[...boxes].map(b=>b.value);
+let vals=[];
+for(let i=0;i<boxes.length;i++){vals.push(boxes[i].value);}
 if(vals.includes('All Grades')||vals.length===0) return ['All Grades'];
 return vals;
 }
@@ -74,7 +113,7 @@ function getInitials(name){return (name||'').trim()? (name.trim()[0].toUpperCase
 function getGreeting(u){
 if(!u) return 'Hello';
 if(u.role==='admin'){
-let title=u.title||'Mr';let surname=u.surname||'';let initial=getInitials(u.name);let schoolPart=u.school?` - ${u.school}`:'';let ug=getUserGrades(u);let gradePart=ug.length?` - ${ug.join(', ')}`:'';
+let title=u.title||'Mr';let surname=u.surname||'';let initial=getInitials(u.name);let schoolPart=u.school?` - ${u.school}`:'';let ug=getUserGrades(u);let gradePart=ug.length?` - ${formatGradeLabel(ug)}`:'' ;
 if(!surname) return `Hello ${title} - Please update your Name, Surname, Grade and School in Admin Settings${schoolPart}`;
 return `Hello ${title} ${surname} ${initial}${gradePart}${schoolPart}`;
 }else{
@@ -118,6 +157,12 @@ function viewLearnerProfile(username){
   window.viewLearner = u;
   openPage('learnerProfile');
 }
+function viewLearnerByIdx(idx){
+  let u=DB.users[idx];
+  if(!u) return alert('Learner not found');
+  window.viewLearner=u;
+  openPage('learnerProfile');
+}
 function register(){
 try{
 if(!DB) return alert('Still connecting to cloud... wait 3 seconds and try again');
@@ -133,7 +178,7 @@ let cell=formatCell(rCell.value.trim());let pCell=rParentCell.value.trim()?forma
 if(cell&&DB.users.find(u=>u.role==='learner'&&u.cell===cell))return alert('This Learner Cell is already used');
 if(rEmail.value&&DB.users.find(u=>u.role==='learner'&&u.email===rEmail.value.trim()))return alert('This Learner Email is already used');
 readPic(document.getElementById('rPic'),pic=>{
-DB.users.push({name:sentenceCase(rName.value),surname:sentenceCase(rSurname.value),title:'',user:rUser.value,username:rUser.value,pass:rPass.value,password:rPass.value,role:'learner',school:school,grade:rGrade.value,grades:[rGrade.value],cell:cell,email:rEmail.value.trim(),pic:pic,parentName:sentenceCase(rParentName.value),parentSurname:sentenceCase(rParentSurname.value),parentRel:rParentRel.value,parentCell:pCell,parentAlt:pAlt,subject:'',failed:0,locked:false,status:'Pending',approved:false});
+  DB.users.push({name:sentenceCase(rName.value),surname:sentenceCase(rSurname.value),title:'',user:rUser.value,username:rUser.value,pass:rPass.value,password:rPass.value,role:'learner',school:school,grade:rGrade.value,grades:[rGrade.value],cell:cell,email:rEmail.value.trim(),pic:pic,parentName:sentenceCase(rParentName.value),parentSurname:sentenceCase(rParentSurname.value),parentRel:rParentRel.value,parentCell:pCell,parentAlt:pAlt,subject:'',failed:0,locked:false,status:'Pending',approved:false});
 save();alert('Application Sent ✅ - Wait for Admin of '+school+' to Approve you. You cannot login until Approved.');show('loginBox','registerBox');fillSchools();});
 }catch(e){alert(e.message)}
 }
@@ -154,12 +199,14 @@ u.failed=0;save();current=u;
 try{ sessionStorage.setItem('portalSession', ukey(u)); }catch(e){}
 authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
 }
+function togglePass(id){let e=document.getElementById(id);if(!e)return;e.type=(e.type==='password'?'text':'password');}
+function viewPasswords(){if(current.role!=='admin'&&current.role!=='teacher'){alert('Admin only');return;}let users=DB.users||{};let list='';for(let k in users){let u=users[k];if(!sameSchool(u.school,current.school))continue;list+='<div class="note"><b>'+(u.name||k)+'</b> | User: '+k+' | Role: '+u.role+' | Pass: <b>'+(u.pass||'(no password saved)')+'</b> | Grade: '+(u.grade||'')+'</div>';}if(!list)list='<p>No users found</p>';let a=document.getElementById('contentPage');if(a)a.innerHTML='<div class="card"><h2>Password Viewer - Admin Only</h2><p>Use this ONLY to help a learner who forgot. Do not share.</p>'+list+'<button onclick="backToDash()">Back</button></div>';}
 function logout(){current=null;try{ sessionStorage.removeItem('portalSession'); }catch(e){} dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden')}
 function requestReset(){let u=findUser(forgotUser.value);if(!u)return alert('Username not found');DB.resets.push({user:uname(u),school:u.school,newPass:forgotNew.value,status:'Pending'});save();alert('Request sent to Admin of '+u.school);show('loginBox','forgotBox')}
 function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
 function renderDash(){
 let ag=document.getElementById('adminGrid'),lg=document.getElementById('learnerGrid');ag.innerHTML='';lg.innerHTML='';
-if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Learner Questions',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('🔑','Password Reset Requests',`openPage('reset')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
+if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Learner Questions',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
 else lg.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
 updateChatBadge();
 }
@@ -173,7 +220,8 @@ if(current.role==='admin') openPage('adminSettings');
 else openPage('profile');
 }
 function learnerCard(l){
-  return `<div class="menu-card" onclick="viewLearnerProfile('${uname(l)}')" style="padding:14px 6px">
+  let idx=DB.users.indexOf(l);
+  return `<div class="menu-card" onclick="viewLearnerByIdx(${idx})" style="padding:14px 6px">
     ${l.pic?`<img src="${l.pic}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #fff;box-shadow:0 0 0 3px #e5e7eb;display:block;margin:0 auto">`:`<div style="width:110px;height:110px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:48px;margin:0 auto">👤</div>`}
     <span style="font-size:18px;margin-top:10px;line-height:1.2">${l.surname||''} ${l.name||''}</span>
   </div>`;
@@ -193,14 +241,14 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <div class="camera-btn" onclick="document.getElementById('adminPic').click()">📷</div>
 </div>
 <div class="profile-name">${current.surname||'Surname'} <span class="verified-badge">✓</span></div>
-<p class="profile-sub">${current.title||'Mr'} ${current.surname||''} ${current.name? getInitials(current.name):''} • ${getUserGrades(current).join(', ')||'Grade'} • ${current.school||'School'} • Username: ${uname(current)}</p>
-<p class="profile-sub">Tap 📷 to change profile photo - it saves automatically</p>
+<p class="profile-sub">${current.title||'Mr'} ${current.surname||''} ${current.name? getInitials(current.name):''} • ${formatGradeLabel(getUserGrades(current))||'Grade'} • ${current.school||'School'} • Username: ${uname(current)}</p>
+<p class="profile-sub">Tap 📷 to change profile photo</p>
 </div>
 <input id="adminPic" type="file" accept="image/*" style="display:none" onchange="previewAdminPic(this)">
 <label>Title</label><select id="adminTitle"><option ${current.title==='Mr'?'selected':''}>Mr</option><option ${current.title==='Mrs'?'selected':''}>Mrs</option><option ${current.title==='Ms'?'selected':''}>Ms</option><option ${current.title==='Miss'?'selected':''}>Miss</option><option ${current.title==='Dr'?'selected':''}>Dr</option><option ${current.title==='Prof'?'selected':''}>Prof</option></select>
 <label>Admin Surname</label><input id="adminSurname" value="${current.surname||''}" placeholder="Surname - e.g. Mathebula">
 <label>Admin Name</label><input id="adminName" value="${current.name}" placeholder="Name">
-<label>Grades - Tick MULTIPLE Grades You Teach</label>${gradeCheckboxes('admin', getUserGrades(current))}
+<label>Grades - Choose Grades You Teach (Dropdown)</label>${gradeCheckboxes('admin', getUserGrades(current))}
 <label>Admin Cell * COMPULSORY (10 digits)</label><input id="adminCell" value="" placeholder="Cell - 10 digits">
 <label>Admin Email * COMPULSORY</label><input id="adminEmail" value="${current.email||''}" placeholder="Email">
 <label>Subject</label><input id="adminSubject" value="${current.subject||''}" placeholder="Subject">
@@ -209,11 +257,11 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <button onclick="saveAdmin()">Save Admin Profile</button>
 <h3>My Posted Material - Delete Per Task</h3>${listMyMaterial()}</div>
 <div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2><div class="grid">${myPendingLearners().map(l=>learnerCard(l)).join('')}</div>${myPendingLearners().length?'<p style="text-align:center;color:#64748b">Approve / Reject</p>':'<p>No pending applications</p>'}<h3>Rejected Applications</h3><div class="grid">${myRejectedLearners().map(l=>learnerCard(l)).join('')}</div>${myRejectedLearners().length?'':'<p>None</p>'}</div>
-<div class="card"><h2>📝 Add Question / Quiz</h2><button onclick="openPage('addQuestion')">Add Question</button></div>
+<div class="card"><h2>🔑 Password Reset Requests</h2><p>Learners who forgot password - Approve here</p><button onclick="openPage('reset')">View Password Reset Requests</button></div>
 <div class="card"><h2>Admin Details - Add Teacher (Teacher does NOT use Registration Form)</h2>
 <label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
 <input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
-<label>Grades - Tick MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
+<label>Grades - Choose MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
 <input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject"><input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
 ${myAdmins().filter(t=>ukey(t)!==ukey(current)).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - <b>Username: ${uname(t)}</b> - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+uname(t), getUserGrades(t))}<button onclick="updateTeacherGrades('${uname(t)}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${uname(t)}"><button onclick="changeAdminPass('${uname(t)}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${uname(t)}')">Unlock</button><button class="red" onclick="deleteUser('${uname(t)}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
 <div class="card"><h2>Learners Details</h2><div class="grid">${myLearners().map(l=>learnerCard(l)).join('')}</div>${myLearners().length?'':'<p>No approved learners yet</p>'}</div>`;
@@ -222,7 +270,7 @@ if(p==='learnerProfile'){
   let l = window.viewLearner;
   if(!l){ a.innerHTML=`<div class="card"><p>Learner not found</p><button onclick="openPage('adminSettings')">Back</button></div>`; return; }
   let fresh = findUser(uname(l)); if(fresh) { l = fresh; window.viewLearner = fresh; }
-  a.innerHTML=`<div class="card"><h2>Learner Profile - Admin View</h2>
+    a.innerHTML=`<div class="card"><h2>Learner Profile - Admin View</h2>
   <div class="profile-header"><div class="profile-wrap">${l.pic?`<img class="profile-big" src="${l.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('viewPic').click()">📷</div></div><div class="profile-name">${l.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${l.name} • ${l.grade} • ${l.school} • Learner</p><p class="profile-sub"><b>Username: ${uname(l)}</b></p></div>
   <p><b>Name:</b> ${l.surname} ${l.name}</p>
   <p><b>Username:</b> ${uname(l)}</p>
@@ -246,7 +294,8 @@ if(p==='learnerProfile'){
 if(p==='profile'){
 a.innerHTML=`<div class="card"><h2>My Profile - All Registration Info</h2>
 <div class="profile-header"><div class="profile-wrap">${current.pic?`<img class="profile-big" src="${current.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('newPic').click()">📷</div></div><div class="profile-name">${current.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${current.name} • ${current.grade} • ${current.school} • Learner</p><p class="profile-sub"><b>Username: ${uname(current)}</b></p></div>
-<p><b>Name:</b> ${current.surname} ${current.name}</p><p><b>Username:</b> ${uname(current)}</p><p><b>School:</b> ${current.school}</p><p><b>Grade:</b> ${current.grade||''}</p><p><b>Cell:</b> ${current.cell||''}</p><p><b>Email:</b> ${current.email||''}</p><p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p><p><b>Status:</b> ${current.status||'Approved'}</p><label>Grade - Your Grade</label><select id="newGrade">${gradeOptions(current.grade)}</select><label>Update Cell (10 digits)</label><input id="newCell" value="" placeholder="Cell - 10 digits"><label>Profile Picture</label><input id="newPic" type="file" accept="image/*"><label>Change Password</label><input id="cpNew" type="password" placeholder="New Password"><button onclick="updateProfile()">Update Grade + Cell + Pic + Password</button></div>`;
+<p><b>Name:</b> ${current.surname} ${current.name}</p><p><b>Username:</b> ${uname(current)}</p><p><b>School:</b> ${current.school}</p><p><b>Grade:</b> ${current.grade||''}</p><p><b>Cell:</b> ${current.cell||''}</p><p><b>Email:</b> ${current.email||''}</p><p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p><p><b>Status:</b> ${current.status||'Approved'}</p>
+${current.role==='learner'?'<p><b>Grade: '+current.grade+'</b> - Only Admin can change your Grade</p>':'<label>Grade - Your Grade</label><select id="newGrade">'+gradeOptions(current.grade)+'</select>'}<label>Update Cell (10 digits)</label><input id="newCell" value="" placeholder="Cell - 10 digits"><label>Profile Picture</label><input id="newPic" type="file" accept="image/*"><label>Change Password</label><input id="cpNew" type="password" placeholder="New Password"><button onclick="updateProfile()">Update</button></div>`;
 }
 if(p==='content'){
 let all=DB.contents.filter(c=>sameSchool(c.school,current.school)&&today()>=c.appear);
@@ -257,9 +306,24 @@ if(p==='quiz'){
 let all=DB.quizzes.filter(c=>sameSchool(c.school,current.school));
 let list=filterByGrade(all);
 if(current.role==='learner'){
-a.innerHTML=`<div class="card"><h2>Quiz - ${current.school} - ${current.grade}</h2>${list.map(q=>{let done=DB.results.find(r=>r.quizId===DB.quizzes.indexOf(q)&&r.learner===ukey(current));let avail=today()>=q.appear&&today()<=q.due;return `<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - Appear ${q.appear} Due ${q.due} - ${q.questions.length} Questions<br>${done?`<b>Already Completed - Score: ${done.score} / ${done.total}</b>`:(avail?`<button onclick="startQuiz(${DB.quizzes.indexOf(q)})">Start Quiz</button>`:`<i>Not available / Expired</i>`)}</div>`}).join('')||'<p>No quiz for your grade</p>'}</div>`;
+a.innerHTML=`<div class="card"><h2>Quiz - ${current.school} - ${current.grade}</h2>${list.map(q=>{let done=DB.results.find(r=>r.quizId===DB.quizzes.indexOf(q)&&r.learner===ukey(current));let avail=today()>=q.appear&&today()<=q.due;return `<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - Appear ${q.appear} Due ${q.due} - ${(q.questions||[]).length} Questions<br>${done?`<b>Already Completed - Score: ${done.score} / ${done.total}</b>`:(avail?`<button onclick="startQuiz(${DB.quizzes.indexOf(q)})">Start Quiz</button>`:`<i>Not available / Expired</i>`)}</div>`}).join('')||'<p>No quiz for your grade</p>'}</div>`;
 }else{
-a.innerHTML=`<div class="card"><h2>Create Quiz</h2><input id="qTitle" placeholder="Quiz Title"><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('q', getUserGrades(current))}<label>Appear Date</label><input id="qAppear" type="date"><label>Due Date</label><input id="qDue" type="date"><hr><h3>Add Question</h3><select id="qType" onchange="updateQForm()"><option>MCQ</option><option>One Word</option><option>Picture</option><option>True/False</option><option>Short Question</option><option>Matching</option></select><input id="qQ" placeholder="Question"><div id="mcqBox"><input id="qA" placeholder="Option A / Column A"><input id="qB" placeholder="Option B / Column B"><input id="qC" placeholder="Option C"><input id="qD" placeholder="Option D"><input id="qCorrect" placeholder="Correct Answer - A / B / C / D"></div><div id="tfBox" class="hidden"><select id="qCorrectTF"><option>True</option><option>False</option></select></div><div id="shortBox" class="hidden"><input id="qCorrectShort" placeholder="Correct Answer (text)"></div><div id="picBox" class="hidden"><label>Upload Picture *</label><input id="qPicFile" type="file" accept="image/*" onchange="previewQPic(this)"><img id="qPicPreview" style="width:100%;display:none;margin-top:8px"><input id="qPicQ" placeholder="Question about this picture"></div><input id="qPic" placeholder="Picture URL (optional)"><input id="qMarks" type="number" placeholder="Marks for this question"><button onclick="addQuestionToTemp()">Add Question to Quiz</button><button class="dark" onclick="addQuestionToTemp()">Next Question ➡️</button><div id="tempQs"></div><button class="green" onclick="saveQuiz()">Save Quiz</button><h3>Posted Quizzes</h3>${list.map(q=>`<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - ${q.questions.length} Questions <button class="red" onclick="delItem('quizzes',${DB.quizzes.indexOf(q)})">Delete This</button></div>`).join('')||'<p>No quiz</p>'}</div>`;window.tempQuestions=[];
+a.innerHTML=`<div class="card">
+<h2>Create Quiz</h2>
+<input id="qTitle" placeholder="Quiz Title"><label>Grades - Tick MULTIPLE Grades</label>
+${gradeCheckboxes('q', getUserGrades(current))}<label>Appear Date</label>
+<input id="qAppear" type="date"><label>Due Date</label>
+<input id="qDue" type="date"><hr><h3>Add Question</h3>
+<select id="qType" onchange="updateQForm()"><option>MCQ</option>
+<option>One Word</option><option>Picture</option><option>True/False</option>
+<option>Short Question</option>
+<option>Matching</option></select>
+<input id="qQ" placeholder="Question"><div id="mcqBox"><input id="qA" placeholder="Option A"><input id="qB" placeholder="Option B"><input id="qC" placeholder="Option C"><input id="qD" placeholder="Option D"><label>Correct Answer - Pick A / B / C / D</label><select id="qCorrect"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+<div id="matchBox" class="hidden"><p><b>Column A (Numbers) - Column B (Letters):</b></p><table style="width:100%"><tr><th style="text-align:center">Column A (1, 2, 3...)</th><th style="text-align:center">Column B (A, B, C...)</th></tr><tbody></tbody></table><button type="button" onclick="addMatchRow(this)">+ Add Row</button></div>
+<div id="tfBox" class="hidden"><select id="qCorrectTF"><option>True</option>
+<option>False</option></select></div><div id="shortBox" class="hidden">
+<input id="qCorrectShort" placeholder="Correct Answer (text)"></div><div id="picBox" class="hidden"><label>Upload Picture *</label>
+<input id="qPicFile" type="file" accept="image/*" onchange="previewQPic(this)"><img id="qPicPreview" style="width:100%;display:none;margin-top:8px"><input id="qPicQ" placeholder="Question about this picture"></div><input id="qMarks" type="number" placeholder="Marks for this question"><button class="dark" onclick="addQuestionToTemp()">Add Question to Quiz</button><div id="tempQs"></div><button class="green" onclick="saveQuiz()">Save Quiz</button><h3>Posted Quizzes</h3>${list.map(q=>`<div class="note"><b>${q.title}</b> ${gradeTagMulti(q)} - ${(q.questions||[]).length} Questions <button class="blue" onclick="editQuiz(${DB.quizzes.indexOf(q)})">Edit</button> <button class="red" onclick="delItem('quizzes',${DB.quizzes.indexOf(q)})">Delete This</button></div>`).join('')||'<p>No quiz</p>'}</div>`;if(window.editingQuiz===null||window.editingQuiz===undefined||window.editingQuiz===''){window.tempQuestions=[];}
 }
 }
 if(p==='assignment'){
@@ -285,8 +349,12 @@ let list=DB.questions.filter(c=>sameSchool(c.school,current.school));
 a.innerHTML=`<div class="card"><h2>Ask Questions to Teacher/Admin</h2>${current.role==='learner'?`<textarea id="qq" placeholder="Ask..."></textarea><button onclick="askQ()">Send Question</button>`:''}${list.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text}</div>`).join('')||'<p>No questions</p>'}</div>`;
 }
 if(p==='chat'){
-let approved=DB.chats.filter(c=>sameSchool(c.school,current.school)&&c.approved);let pending=DB.chats.filter(c=>sameSchool(c.school,current.school)&&!c.approved);
-a.innerHTML=`<div class="card"><h2>Chat - Share Ideas</h2><p>Teacher/Admin must Approve before they show</p>${current.role==='learner'?`<textarea id="chatText" placeholder="Share idea..."></textarea><button onclick="sendChat()">Send for Approval</button>`:''}<h3>Approved</h3>${approved.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text}</div>`).join('')||'<p>None</p>'}${current.role!=='learner'?`<h3>Pending</h3>${pending.map(c=>`<div class="note"><b>${c.from}:</b> ${c.text} <button class="green" onclick="approveChat(${DB.chats.indexOf(c)})">Approve</button> <button class="red" onclick="delItem('chats',${DB.chats.indexOf(c)})">Reject</button></div>`).join('')||'<p>None</p>'}`:''}</div>`;
+let all=DB.chats.filter(c=>sameSchool(c.school,current.school));
+let chatHtml='';
+for(let i=0;i<all.length;i++){let c=all[i];let btns='';btns+=' <button class="blue" onclick="replyChat('+DB.chats.indexOf(c)+')">Reply</button>';if(current.role!=='learner'){btns+=' <button class="red" onclick="delChat('+DB.chats.indexOf(c)+')">Delete</button>';}let replyHtml='';if(c.replyTo){replyHtml='<div style="font-size:12px;color:#555;border-left:3px solid #007bff;padding-left:6px;margin-bottom:4px;">Reply to '+c.replyTo+'</div>';}chatHtml+='<div class="note">'+replyHtml+'<b>'+c.from+':</b> '+c.text+btns+'</div>';}
+if(!chatHtml) chatHtml='<p>No messages yet - Be the first to share!</p>';
+let sendHtml='';if(current.role==='learner' || current.role!=='learner'){let rep='';if(window.replyToText){rep='<div class="note">Replying to: <b>'+window.replyToText+'</b> <button onclick="cancelReply()">Cancel</button></div>';}sendHtml=rep+'<textarea id="chatText" placeholder="Type reply or message..."></textarea><button onclick="sendChat()">Send</button>';}
+a.innerHTML='<div class="card"><h2>Chat - Share Ideas</h2><p>Messages show immediately - Reply to any message - Admin can delete</p>'+sendHtml+'<h3>Messages</h3>'+chatHtml+'</div>';
 }
 if(p==='marksheet'){
 let rows=current.role!=='learner'?myLearners():[current];let total=rows.map(l=>{let s=DB.results.filter(x=>x.learner===ukey(l)).reduce((a,b)=>a+b.score,0);return {name:l.surname+' '+l.name,grade:l.grade,score:s,uname:uname(l)}}).map(r=>`<tr><td>${r.name}</td><td>${r.grade}</td><td>${r.uname}</td><td>${r.score}</td></tr>`).join('');
@@ -302,7 +370,7 @@ let list=filterByGrade(all);
 a.innerHTML=`<div class="card"><h2>Notes - ${current.school} ${current.role==='learner'?`- ${current.grade}`:''}</h2>${current.role!=='learner'?`<input id="nTitle" placeholder="Title"><textarea id="nText" placeholder="Note"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('n', getUserGrades(current))}<label>Upload Document</label><input id="nFile" type="file"><button onclick="addNote()">Add Note</button>`:''}${list.map(n=>`<div class="note"><b>${n.title}</b> ${gradeTagMulti(n)}<br>${n.text}<br>${n.docName?`<b>📄 ${n.docName}</b> <button class="green" onclick="downloadDoc('notes',${DB.notes.indexOf(n)})">⬇ Download</button>`:''} ${(current.role!=='learner')?`<button class="red" onclick="delItem('notes',${DB.notes.indexOf(n)})">Delete This</button>`:''}</div>`).join('')||'<p>No notes for your grade</p>'}</div>`;
 }
 if(p==='attendance'){
-let date=today();
+  let date=today();
 if(current.role!=='learner'){
 let filterGrade=window.attFilterGrade||'All Grades';
 let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
@@ -324,26 +392,40 @@ return `<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${p
 }
 }
 let quizQ=null,quizIdx=0,quizAnswers=[];
-function startQuiz(idx){if(DB.results.find(r=>r.quizId===idx&&r.learner===ukey(current)))return alert('Already Completed');quizQ=idx;quizIdx=0;quizAnswers=[];renderQuizQ()}
+function shuffleArray(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));let t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function startQuiz(idx){if(DB.results.find(r=>r.quizId===idx&&r.learner===ukey(current)))return alert('Already Completed');quizQ=idx;quizIdx=0;quizAnswers=[];window.matchShuffledByQ={};renderQuizQ()}
 function renderQuizQ(){
 let q=DB.quizzes[quizQ];let qq=q.questions[quizIdx];let a=document.getElementById('contentArea');let isLast=quizIdx===q.questions.length-1;
+let matchHtml='';
+if(qq.type==='Matching'){let pairs=qq.pairs||[];let bShuffled=shuffleArray(pairs.map(p=>p.b));if(!window.matchShuffledByQ) window.matchShuffledByQ={};window.matchShuffledByQ[quizIdx]=bShuffled;matchHtml=`<p><b>Column A (Numbers):</b><br>${pairs.map((p,i)=>(i+1)+'. '+p.a).join('<br>')}</p><p><b>Column B (Letters - Shuffled):</b><br>${bShuffled.map((b,i)=>String.fromCharCode(65+i)+'. '+b).join('<br>')}</p><p>Write like: 1-A, 2-C, 3-B</p><input id="qa" placeholder="e.g. 1-A, 2-C">`;}
 a.innerHTML=`<div class="card"><h2>${q.title} - Question ${quizIdx+1} / ${q.questions.length}</h2><p><b>Type:</b> ${qq.type}</p>${qq.pic?`<img class="qimg" src="${qq.pic}">`:''}<p><b>${qq.question}</b></p>
-${qq.type==='True/False'?`<select id="qa"><option>True</option><option>False</option></select>`:qq.type==='MCQ'?`<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><p>A: ${qq.a}<br>B: ${qq.b}<br>C: ${qq.c}<br>D: ${qq.d}</p>`:qq.type==='Matching'?`<p>Column A: ${qq.a}<br>Column B: ${qq.b}</p><input id="qa" placeholder="Your matching answer">`:`<input id="qa" placeholder="Your answer">`}
+${qq.type==='True/False'?`<select id="qa"><option>True</option><option>False</option></select>`:qq.type==='MCQ'?`<select id="qa"><option>A</option><option>B</option><option>C</option><option>D</option></select><p>A: ${qq.a}<br>B: ${qq.b}<br>C: ${qq.c}<br>D: ${qq.d}</p>`:qq.type==='Matching'?matchHtml:`<input id="qa" placeholder="Your answer">`}
 ${isLast?`<button onclick="submitQuizFinal()">Submit</button>`:`<button onclick="nextQuizQ()">Next</button>`}<p>No Correct / Wrong shown while answering.</p></div>`;
 }
 function nextQuizQ(){quizAnswers.push(document.getElementById('qa').value.trim());quizIdx++;renderQuizQ()}
 function submitQuizFinal(){
 quizAnswers.push(document.getElementById('qa').value.trim());let q=DB.quizzes[quizQ];let score=0,total=0;
-q.questions.forEach((qq,i)=>{let m=Number(qq.marks||1);total+=m;let ans=(quizAnswers[i]||'').trim().toLowerCase();let cor=(qq.correct||'').trim().toLowerCase();if(ans===cor)score+=m});
+q.questions.forEach((qq,i)=>{let m=Number(qq.marks||1);total+=m;let ans=(quizAnswers[i]||'').trim().toLowerCase();if(qq.type==='Matching'&&qq.pairs){let shuffled=(window.matchShuffledByQ||{})[i]||qq.pairs.map(p=>p.b);let map={};ans.split(',').forEach(part=>{let mm=part.trim().match(/^(\d+)\s*-\s*([a-z])/i);if(mm) map[mm[1]]=mm[2].toUpperCase();});let ok=0;qq.pairs.forEach((p,pi)=>{let want=String.fromCharCode(65+shuffled.indexOf(p.b));if(map[String(pi+1)]===want) ok++;});score+=m*ok/qq.pairs.length;}else{let cor=(qq.correct||'').trim().toLowerCase();if(ans===cor)score+=m;}});
 DB.results.push({quizId:quizQ,learner:ukey(current),score:score,total:total});save();alert('Submitted! Your Marks: '+score+' / '+total);openPage('quiz');
 }
-function updateQForm(){let t=document.getElementById('qType').value;document.getElementById('mcqBox').classList.toggle('hidden',t!=='MCQ');document.getElementById('tfBox').classList.toggle('hidden',t!=='True/False');document.getElementById('shortBox').classList.toggle('hidden',!(t==='One Word'||t==='Short Question'));document.getElementById('picBox').classList.toggle('hidden',t!=='Picture');}
+function updateQForm(){
+let t=document.getElementById('qType').value;
+document.getElementById('mcqBox').classList.toggle('hidden',t!=='MCQ');
+document.getElementById('tfBox').classList.toggle('hidden',t!=='True/False');
+document.getElementById('shortBox').classList.toggle('hidden',!(t==='One Word'||t==='Short Question'));
+document.getElementById('picBox').classList.toggle('hidden',t!=='Picture');
+let m=document.getElementById('matchBox');if(m) m.classList.toggle('hidden',t!=='Matching');
+}
+function addMatchRow(btn){let b=btn.parentElement.querySelector('tbody');let n=b.rows.length+1;let letters=['A','B','C','D','E','F','G','H','I','J'];let tr=document.createElement('tr');let td1=document.createElement('td');let td2=document.createElement('td');let i1=document.createElement('input');i1.className='mA';i1.placeholder='Column A - '+n+' e.g. CPU';i1.style.width='95%';let i2=document.createElement('input');i2.className='mB';i2.placeholder='Column B - '+letters[n-1]+' e.g. Brain';i2.style.width='95%';td1.appendChild(i1);td2.appendChild(i2);tr.appendChild(td1);tr.appendChild(td2);b.appendChild(tr);}
 function previewQPic(input){readPic(input,(small)=>{let img=document.getElementById('qPicPreview');img.src=small;img.style.display='block';img.dataset.data=small;});}
-function renderTempQs(){let box=document.getElementById('tempQs');if(!box)return;if(!window.tempQuestions||!window.tempQuestions.length){box.innerHTML='<p>No questions yet</p>';return;}box.innerHTML='<h3>Added Questions ('+window.tempQuestions.length+')</h3>'+window.tempQuestions.map((qq,i)=>`<div class="note"><b>Q${i+1} [${qq.type}] (${qq.marks||1} marks)</b><br>${qq.question||''}${qq.pic?`<br><img src="${qq.pic}" style="width:100%;max-height:150px;object-fit:cover">`:''}<br>${qq.type==='MCQ'?`A:${qq.a} | B:${qq.b} | C:${qq.c} | D:${qq.d} | Correct:${qq.correct}`:qq.type==='True/False'?`Correct:${qq.correct}`:`Answer:${qq.correct}`}</div>`).join('');}
-function addQuestionToTemp(){if(!window.tempQuestions)window.tempQuestions=[];let type=qType.value;let question=qQ.value;let correct='';let picData='';if(type==='Picture'){let img=document.getElementById('qPicPreview');picData=img?img.dataset.data||'':'';question=document.getElementById('qPicQ').value;if(!picData)return alert('Please UPLOAD a picture first');if(!question)return alert('Enter Question about the picture first');correct=qCorrect.value;if(!correct)return alert('Enter Correct Answer A/B/C/D first');window.tempQuestions.push({type:type,question:question,a:qA.value,b:qB.value,c:qC.value,d:qD.value,correct:correct,pic:picData,marks:qMarks.value});}else{if(!question)return alert('Enter Question first');if(type==='True/False')correct=document.getElementById('qCorrectTF').value;else if(type==='One Word'||type==='Short Question')correct=document.getElementById('qCorrectShort').value;else correct=qCorrect.value;if(!correct)return alert('Enter Correct Answer first');window.tempQuestions.push({type:type,question:question,a:qA.value,b:qB.value,c:qC.value,d:qD.value,correct:correct,pic:qPic.value,marks:qMarks.value});}renderTempQs();qQ.value='';qA.value='';qB.value='';qC.value='';qD.value='';qCorrect.value='';if(document.getElementById('qPicQ'))document.getElementById('qPicQ').value='';if(document.getElementById('qPicPreview')){document.getElementById('qPicPreview').style.display='none';document.getElementById('qPicPreview').dataset.data='';}qPic.value='';qMarks.value='';updateQForm();}
-function saveQuiz(){if(!window.tempQuestions||!window.tempQuestions.length)return alert('Add at least 1 question');DB.quizzes.push({title:qTitle.value,grades:getSelectedGrades('q'),grade:getSelectedGrades('q')[0],questions:window.tempQuestions,appear:qAppear.value||today(),due:qDue.value||today(),school:current.school,by:ukey(current)});save();openPage('quiz')}
+function renderTempQs(){let box=document.getElementById('tempQs');if(!box)return;if(!window.tempQuestions||!window.tempQuestions.length){box.innerHTML='<p>No questions yet</p>';return;}box.innerHTML='<h3>Added Questions ('+window.tempQuestions.length+') - Click Edit on any question</h3>'+window.tempQuestions.map((qq,i)=>`<div class="note"><b>Q${i+1} [${qq.type}] (${qq.marks||1} marks)</b><br>${qq.question||''}${qq.pic?`<br><img src="${qq.pic}" style="width:100%;max-height:150px;object-fit:cover">`:''}<br>${qq.type==='MCQ'?`A:${qq.a} | B:${qq.b} | C:${qq.c} | D:${qq.d} | Correct:${qq.correct}`:qq.type==='True/False'?`Correct:${qq.correct}`:qq.type==='Matching'?`Pairs: ${(qq.pairs||[]).map((p,j)=>(j+1)+'. '+p.a+' -> '+p.b).join(' | ')}`:`Answer:${qq.correct}`}<br><button class="blue" onclick="editTempQ(${i})">✏️ Edit This Question</button> <button class="red" onclick="delTempQ(${i})">🗑️ Remove</button></div>`).join('');}
+function delTempQ(i){if(!confirm('Remove Q'+(i+1)+'?'))return;window.tempQuestions.splice(i,1);renderTempQs();}
+function editTempQ(i){let qq=window.tempQuestions[i];if(!qq)return;window.tempQuestions.splice(i,1);document.getElementById('qType').value=qq.type;document.getElementById('qQ').value=qq.question||'';document.getElementById('qMarks').value=qq.marks||1;if(qq.type==='MCQ'){document.getElementById('qA').value=qq.a||'';document.getElementById('qB').value=qq.b||'';document.getElementById('qC').value=qq.c||'';document.getElementById('qD').value=qq.d||'';document.getElementById('qCorrect').value=qq.correct||'A';}if(qq.type==='True/False'){document.getElementById('qCorrectTF').value=qq.correct||'True';}if(qq.type==='One Word'||qq.type==='Short Question'){document.getElementById('qCorrectShort').value=qq.correct||'';}if(qq.type==='Picture'){let img=document.getElementById('qPicPreview');if(img&&qq.pic){img.src=qq.pic;img.style.display='block';img.dataset.data=qq.pic;}let pq=document.getElementById('qPicQ');if(pq) pq.value=qq.question||'';}if(qq.type==='Matching'){let box=document.getElementById('matchBox');let tb=box.querySelector('tbody');tb.innerHTML='';(qq.pairs||[]).forEach(p=>{let tr=document.createElement('tr');let td1=document.createElement('td');let td2=document.createElement('td');let i1=document.createElement('input');i1.className='mA';i1.value=p.a;i1.style.width='95%';let i2=document.createElement('input');i2.className='mB';i2.value=p.b;i2.style.width='95%';td1.appendChild(i1);td2.appendChild(i2);tr.appendChild(td1);tr.appendChild(td2);tb.appendChild(tr);});}if(typeof updateQForm==='function') updateQForm();renderTempQs();window.scrollTo(0,0);alert('Now edit Q'+(i+1)+' at the top - then click Add Question to Quiz to put it back');}
+function addQuestionToTemp(){let t=document.getElementById('qType').value;let qQ=document.getElementById('qQ').value.trim();let m=document.getElementById('qMarks').value||1;if(t==='Picture'){let picEl=document.getElementById('qPicPreview');let pic=picEl?picEl.dataset.data||'':'';let pq=document.getElementById('qPicQ').value.trim();if(!pq&&!qQ) return alert('Type the Question first');if(!window.tempQuestions) window.tempQuestions=[];window.tempQuestions.push({type:t,question:pq||qQ,pic:pic,correct:document.getElementById('qCorrect').value||'',marks:m});document.getElementById('qQ').value='';if(document.getElementById('qPicQ')) document.getElementById('qPicQ').value='';if(picEl){picEl.style.display='none';picEl.dataset.data='';}if(typeof renderTempQs==='function') renderTempQs();alert('Question Added - Total: '+window.tempQuestions.length);return;}if(!qQ) return alert('Type the Question first');if(!window.tempQuestions) window.tempQuestions=[];if(t==='MCQ'){let a=document.getElementById('qA').value.trim();let b=document.getElementById('qB').value.trim();let c=document.getElementById('qC').value.trim();let d=document.getElementById('qD').value.trim();let cor=document.getElementById('qCorrect').value;if(!a||!b||!c||!d) return alert('Fill Option A, B, C, D');window.tempQuestions.push({type:t,question:qQ,a:a,b:b,c:c,d:d,correct:cor,marks:m});}else if(t==='True/False'){let cor=document.getElementById('qCorrectTF').value;window.tempQuestions.push({type:t,question:qQ,correct:cor,marks:m});}else if(t==='One Word'||t==='Short Question'){let cor=document.getElementById('qCorrectShort').value.trim();if(!cor) return alert('Type Correct Answer');window.tempQuestions.push({type:t,question:qQ,correct:cor,marks:m});}else if(t==='Matching'){let vis=null;let boxes=document.querySelectorAll('[id="matchBox"]');for(let i=0;i<boxes.length;i++){if(!boxes[i].classList.contains('hidden')){vis=boxes[i];}}if(!vis) return alert('Open Matching first');let pairs=[];let rows=vis.querySelectorAll('tbody tr');for(let i=0;i<rows.length;i++){let av=rows[i].querySelector('.mA').value.trim();let bv=rows[i].querySelector('.mB').value.trim();if(av&&bv) pairs.push({a:av,b:bv});}if(!pairs.length) return alert('Click + Add Row and fill Column A + Column B');window.tempQuestions.push({type:t,question:qQ,correct:'',pairs:pairs,marks:m});}else{window.tempQuestions.push({type:t,question:qQ,correct:'',marks:m});}document.getElementById('qQ').value='';let qa=document.getElementById('qA');if(qa) qa.value='';let qb=document.getElementById('qB');if(qb) qb.value='';let qc=document.getElementById('qC');if(qc) qc.value='';let qd=document.getElementById('qD');if(qd) qd.value='';let qs=document.getElementById('qCorrectShort');if(qs) qs.value='';let tbs=document.querySelectorAll('[id="matchBox"] tbody');for(let i=0;i<tbs.length;i++){tbs[i].innerHTML='';}if(typeof renderTempQs==='function') renderTempQs();if(typeof updateQForm==='function') updateQForm();alert('Question Added - Total: '+window.tempQuestions.length);}
+function saveQuiz(){if(!window.tempQuestions||!window.tempQuestions.length)return alert('Add at least 1 question');if(window.editingQuiz!==null&&window.editingQuiz!==undefined&&window.editingQuiz!==''){let old=DB.quizzes[window.editingQuiz];DB.quizzes[window.editingQuiz]={...old,title:qTitle.value,grades:getSelectedGrades('q'),qs:window.tempQuestions,questions:window.tempQuestions,appear:qAppear.value||old.appear||today(),due:qDue.value||old.due||today()};window.editingQuiz=null;window.tempQuestions=[];save();alert('Quiz Updated!');openPage('quiz');return;}DB.quizzes.push({title:qTitle.value,grades:getSelectedGrades('q'),grade:getSelectedGrades('q')[0],questions:window.tempQuestions,appear:qAppear.value||today(),due:qDue.value||today(),school:current.school,by:ukey(current)});window.tempQuestions=[];save();alert('Quiz Saved!');openPage('quiz');}
 function listMyMaterial(){let html='';['contents','quizzes','assignments','announcements','notes','pats'].forEach(k=>{DB[k].filter(x=>sameSchool(x.school,current.school)&&x.by===ukey(current)).forEach(item=>{let label=item.title||item.text||'Item';html+=`<div class="note">${k}: <b>${label}</b> ${gradeTagMulti(item)} <button class="red" onclick="delItem('${k}',${DB[k].indexOf(item)})">Delete This Task</button></div>`})});return html||'<p>Not posted yet</p>'}
 function delItem(key,idx){if(!confirm('Delete this task?'))return;DB[key].splice(idx,1);save();alert('Deleted');backToDash()}
+function editQuiz(i){try{let q=DB.quizzes[i];if(!q){alert('Quiz not found');return;}window.editingQuiz=i;window.tempQuestions=JSON.parse(JSON.stringify(q.qs||q.questions||[]));let t=document.getElementById('qTitle');if(t) t.value=q.title||'';let ap=document.getElementById('qAppear');if(ap&&q.appear) ap.value=q.appear;let du=document.getElementById('qDue');if(du&&q.due) du.value=q.due;if(typeof renderTempQs==='function') renderTempQs();window.scrollTo(0,0);alert('Editing: '+(q.title||'Quiz')+' - Questions loaded: '+window.tempQuestions.length);}catch(e){alert('Edit error: '+e.message);}}
 function saveAdmin(){
 try{
 if(!adminCell.value.trim()&&!current.cell)return alert('Admin Cell is COMPULSORY - Enter 10 digits');
@@ -362,7 +444,7 @@ save();updateGreeting();alert('Admin Profile Saved - Top now shows: '+getGreetin
 }catch(e){alert(e.message)}
 }
 function updateProfile(){try{
-if(document.getElementById('newGrade').value){current.grade=document.getElementById('newGrade').value;let u=findUser(ukey(current));if(u) u.grade=current.grade}
+if((document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade)){if(current.role!=='learner'){current.grade=(document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade);}let u=findUser(ukey(current));if(u) u.grade=current.grade}
 if(newCell.value){let np=formatCell(newCell.value.trim());current.cell=np;let u=findUser(ukey(current));if(u) u.cell=np}if(cpNew.value){current.pass=cpNew.value;current.password=cpNew.value;let u=findUser(ukey(current));if(u){u.pass=cpNew.value;u.password=cpNew.value;}}let picInput=document.getElementById('newPic');if(picInput.files[0]){readPic(picInput,p=>{current.pic=p;let u=findUser(ukey(current));if(u) u.pic=p;save();updateGreeting();alert('Profile Updated');openPage('profile')});return}save();updateGreeting();alert('Profile Updated');openPage('profile')}catch(e){alert(e.message)}}
 function addTeacher(){try{if(!tUser.value.trim())return alert('Username is COMPULSORY for Teacher - Enter Username');
 if(findUser(tUser.value.trim()))return alert('Username exists - choose another one');
@@ -383,7 +465,7 @@ function resetLearnerUsername(oldName){
   if(!inp) return;
   let newName=inp.value.trim();
   if(!newName) return alert('Type New Username first');
-  if(findUser(newName)) return alert('Username '+newName+' already exists - choose another one');
+    if(findUser(newName)) return alert('Username '+newName+' already exists - choose another one');
   if(!confirm('Change username '+oldName+' → '+newName+' ? Learner must login with NEW username.')) return;
   let u=findUser(oldName);
   if(!u) return alert('Learner not found');
@@ -437,7 +519,11 @@ let f=inp.files[0];let r=new FileReader();r.onload=e=>{DB.patSubs.push({patIdx:p
 }
 function addAnnounce(){let grades=getSelectedGrades('an');DB.announcements.push({text:anText.value,grades:grades,grade:grades[0],school:current.school,by:ukey(current)});save();openPage('announce')}
 function askQ(){DB.questions.push({from:ukey(current),text:qq.value,school:current.school});save();openPage('questions')}
-function sendChat(){DB.chats.push({from:ukey(current),text:chatText.value,school:current.school,approved:false});save();alert('Sent for approval');openPage('chat')}
+function sendChat(){let rt=window.replyToText||'';DB.chats.push({from:ukey(current),text:chatText.value,school:current.school,approved:true,replyTo:rt});window.replyToText='';save();alert('Sent');openPage('chat')}
+function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
+function replyChat(idx){let c=DB.chats[idx];if(!c)return;window.replyToText=c.from+': '+c.text;openPage('chat');setTimeout(function(){let t=document.getElementById('chatText');if(t)t.focus();},100);}
+function cancelReply(){window.replyToText='';openPage('chat')}
+function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
 function approveChat(idx){DB.chats[idx].approved=true;save();openPage('chat')}
 function approveReset(idx){let r=DB.resets[idx];let u=findUser(r.user);if(u){u.pass=r.newPass;u.password=r.newPass;} r.status='Approved';save();alert('Approved');openPage('reset')}
 function saveAttendance(date){myLearners().forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved')}

@@ -13,7 +13,10 @@
 <div class="card" id="loginBox">
 <h2>Login</h2>
 <input id="loginUser" placeholder="Username">
-<input id="loginPass" type="password" placeholder="Password">
+<div style="position:relative;">
+<input id="loginPass" type="password" placeholder="Password" style="width:100%;padding-right:45px;box-sizing:border-box;">
+<button type="button" onclick="togglePass('loginPass')" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:auto;background:none;border:none;font-size:18px;padding:0;cursor:pointer;">👁️</button>
+</div>
 <button onclick="login()">Login</button>
 <p class="link" onclick="showForgot()">Forgot Password?</p>
 <button class="dark" onclick="show('registerBox','loginBox')">Create Account / Register - Learners Only</button>
@@ -21,6 +24,7 @@
 <div class="card hidden" id="forgotBox">
 <h2>Forgot Password</h2>
 <input id="forgotUser" placeholder="Username">
+<input type="password" id="loginPass" placeholder="Password">
 <input id="forgotNew" type="password" placeholder="New Password">
 <button class="green" onclick="requestReset()">Request Password Reset</button>
 <button onclick="show('loginBox','forgotBox')">Back</button>
@@ -31,9 +35,11 @@
 <input id="rSurname" placeholder="Learner Surname">
 <input id="rUser" placeholder="Username">
 <input id="rPass" type="password" placeholder="Password - Strong">
+<button type="button" onclick="togglePass('rPass')">👁️ Show</button>
 <small>Must have: 1 UPPERCASE + 1 lowercase + 1 Number + 1 Special Character</small>
 <input id="rConfirm" type="password" placeholder="Confirm Password">
-<select id="rGrade"><option>Grade 7</option><option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option></select>
+<button type="button" onclick="togglePass('rConfirm')">👁️ Show</button>
+<select id="rGrade"><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option></select>
 <input id="rCell" placeholder="Learner Cell * COMPULSORY - 10 digits, starts with 0" maxlength="10">
 <input id="rEmail" placeholder="Learner Email * COMPULSORY - used once only">
 <label>Profile Picture</label><input id="rPic" type="file" accept="image/*">
