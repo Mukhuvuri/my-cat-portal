@@ -1,0 +1,8 @@
+   {
+     "name": "My CAT Portal",
+     "short_name": "CAT Portal",
+     "display": "standalone",
+     "start_url": "/my-cat-portal/",
+     "background_color": "#ffffff",
+     "theme_color": "#1e3a8a"
+   }
