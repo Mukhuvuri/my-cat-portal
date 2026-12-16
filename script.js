@@ -484,7 +484,7 @@ function resetLearnerUsername(oldName){
   if(window.viewLearner && uname(window.viewLearner)===oldName){ window.viewLearner = u; }
   save();
   alert('Username Reset ✅\nOld: '+oldName+'\nNew: '+newName+'\nTell learner to login with NEW username.');
-  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerProfile'); return; }
+  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerefile'); return; }
   openPage('adminSettings');
 }
 function unlockUser(user){let u=findUser(user);if(u){u.locked=false;u.failed=0;} save();alert('Unlocked '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
