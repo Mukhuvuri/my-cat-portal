@@ -46,6 +46,10 @@ for(let i=0;i<all.length;i++){let g=all[i];let c=sel.includes(g)?' checked':'';b
 let label=formatGradeLabel(sel);
 return '<div style="position:relative"><button type="button" id="grade-btn-'+prefix+'" onclick="toggleGradeDrop(\''+prefix+'\')" style="width:100%;text-align:left">'+label+' ▼</button><div id="grade-drop-'+prefix+'" style="display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #ccc;z-index:99;max-height:180px;overflow:auto">'+boxes+'</div></div>';
 }';
+function toggleGradeDrop(prefix){
+let d=document.getElementById('grade-drop-'+prefix);
+if(!d) return;
+let open=d.style.display==='block';
 document.querySelectorAll('[id^="grade-drop-"]').forEach(function(x){x.style.display='none';});
 d.style.display=open?'none':'block';
 }
