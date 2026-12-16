@@ -18,8 +18,14 @@ let current = null;
 function defaultDB(){
   return {users:[{name:'',surname:'',title:'Mr',user:'admin',pass:'Admin@123',role:'admin',school:'',grade:'',grades:[],cell:'',email:'',pic:'',parentName:'',parentSurname:'',parentRel:'',parentCell:'',parentAlt:'',subject:'',failed:0,locked:false,status:'Approved'}],notes:[],attendance:[],resets:[],announcements:[],quizzes:[],assignments:[],contents:[],questions:[],chats:[],results:[],pats:[],patSubs:[],assignSubs:[]};
 }
+
+// NEW KEY - old my-cat-pc site used 'portalDB', we never use it again
+const LOCAL_KEY = 'portalDB_v2';
+
 async function save(){
-  try{ localStorage.setItem('portalDB', JSON.stringify(DB)); }catch(e){}
+  try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(DB)); }catch(e){}
+  // Delete the old poisoned key so it can never come back
+  try{ localStorage.removeItem('portalDB'); }catch(e){}
   if(!db || !DB) return;
   try{
     await db.collection("portal").doc("main").set({ data: JSON.stringify(DB), updatedAt: new Date().toISOString() });
@@ -32,8 +38,10 @@ async function save(){
   }
 }
 async function loadCloud(){
+  // Always delete the old key first - this stops my-cat-pc from contaminating us
+  try{ localStorage.removeItem('portalDB'); }catch(e){}
   if(!db){
-    DB = JSON.parse(localStorage.getItem('portalDB')||'null') || defaultDB();
+    DB = JSON.parse(localStorage.getItem(LOCAL_KEY)||'null') || defaultDB();
     if(typeof fillSchools === 'function') fillSchools();
     if(typeof tryAutoLogin === 'function') tryAutoLogin();
     return;
@@ -41,9 +49,10 @@ async function loadCloud(){
   try{
     let doc = await db.collection("portal").doc("main").get();
     if(doc.exists && doc.data().data){
+      // CLOUD WINS - ignore phone's old local copy completely
       DB = JSON.parse(doc.data().data);
     } else {
-      DB = JSON.parse(localStorage.getItem('portalDB')||'null') || defaultDB();
+      DB = JSON.parse(localStorage.getItem(LOCAL_KEY)||'null') || defaultDB();
       await save();
     }
     if(!DB.pats) DB.pats=[];
@@ -61,7 +70,7 @@ async function loadCloud(){
       if(JSON.stringify(newDB) === JSON.stringify(DB)) return;
       let oldPic = current ? current.pic : null;
       DB = newDB;
-      try{ localStorage.setItem('portalDB', JSON.stringify(DB)); }catch(e){}
+      try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(DB)); }catch(e){}
       if(typeof fillSchools === 'function') fillSchools();
       if(current){
         let fresh = DB.users.find(u=>u.user===current.user);
@@ -77,7 +86,7 @@ async function loadCloud(){
     });
   }catch(e){
     console.log("loadCloud fail", e);
-    DB = JSON.parse(localStorage.getItem('portalDB')||'null') || defaultDB();
+    DB = JSON.parse(localStorage.getItem(LOCAL_KEY)||'null') || defaultDB();
     if(typeof fillSchools === 'function') fillSchools();
     if(typeof tryAutoLogin === 'function') tryAutoLogin();
     let s = document.getElementById("syncStatus");
