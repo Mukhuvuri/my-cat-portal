@@ -12,6 +12,9 @@ function getSchools(){if(!DB) return [];return [...new Set(DB.users.filter(u=>u.
 function fillSchools(){let s=document.getElementById('rSchoolSelect');if(!s)return;s.innerHTML='<option value="">-- Select School --</option>'+getSchools().map(x=>`<option>${x}</option>`).join('')+'<option value="NEW">Type New School...</option>'}
 function schoolSelectChange(){let v=document.getElementById('rSchoolSelect').value;if(v&&v!=='NEW')document.getElementById('rSchool').value=v;else if(v==='NEW')document.getElementById('rSchool').value=''}
 function sameSchool(a,b){return a&&b&&a.trim().toLowerCase()===b.trim().toLowerCase()}
+function isMainAdmin(){return !!(current&&(current.isMain===true||ukey(current)==='admin'));}
+function requireMain(){if(!isMainAdmin()){alert('Only Main Admin can do this!');return false;}return true;}
+function isMainUser(u){return !!(u&&(u.isMain===true||ukey(u)==='admin'));}
 function myLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&(u.status==='Approved'||!u.status))}
 function myPendingLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&u.status==='Pending')}
 function myRejectedLearners(){return DB.users.filter(u=>u.role==='learner'&&sameSchool(u.school,current.school)&&u.status==='Rejected')}
@@ -195,7 +198,7 @@ if(upass!==loginPass.value){
 if(u.role==='learner'){u.failed=(u.failed||0)+1;if(u.failed>=3){u.locked=true;alert('Locked after 3 failed attempts. Ask Admin to Unlock.')}else alert('Wrong password. Attempt '+u.failed+'/3');save();return;}
 else{alert('Wrong password. Admin does not lock. Try again.');return;}
 }
-u.failed=0;save();current=u;
+u.failed=0;if(ukey(u)==='admin'&&!u.isMain){u.isMain=true;}save();current=u;
 try{ sessionStorage.setItem('portalSession', ukey(u)); }catch(e){}
 authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
 }
@@ -258,13 +261,19 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <h3>My Posted Material - Delete Per Task</h3>${listMyMaterial()}</div>
 <div class="card"><h2>📥 Learner Applications - Approve / Reject - ${myPendingLearners().length} Pending</h2><div class="grid">${myPendingLearners().map(l=>learnerCard(l)).join('')}</div>${myPendingLearners().length?'<p style="text-align:center;color:#64748b">Approve / Reject</p>':'<p>No pending applications</p>'}<h3>Rejected Applications</h3><div class="grid">${myRejectedLearners().map(l=>learnerCard(l)).join('')}</div>${myRejectedLearners().length?'':'<p>None</p>'}</div>
 <div class="card"><h2>🔑 Password Reset Requests</h2><p>Learners who forgot password - Approve here</p><button onclick="openPage('reset')">View Password Reset Requests</button></div>
-<div class="card"><h2>Admin Details - Add Teacher (Teacher does NOT use Registration Form)</h2>
+<div class="card" id="addTeacherCard"><h2>Admin Details - Add Teacher</h2>
 <label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
 <input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
-<label>Grades - Choose MULTIPLE Grades Teacher Teaches</label>${gradeCheckboxes('t',[])}
-<input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject"><input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
-${myAdmins().filter(t=>ukey(t)!==ukey(current)).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - <b>Username: ${uname(t)}</b> - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+uname(t), getUserGrades(t))}<button onclick="updateTeacherGrades('${uname(t)}')">Update Grades</button><br><input id="tp${i}" type="password" placeholder="New Password for ${uname(t)}"><button onclick="changeAdminPass('${uname(t)}',${i})">Change Admin Password</button><button class="grey" onclick="unlockUser('${uname(t)}')">Unlock</button><button class="red" onclick="deleteUser('${uname(t)}')">Delete Teacher</button></div>`).join('')||'<p>No other admins yet</p>'}</div>
+<label>Grades - Choose Grades Teaches</label>${gradeCheckboxes('t',[])}
+<input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject">
+<label><b>Name of School</b></label>
+<input id="tSchool" placeholder="Name of School">
+<input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
+${myAdmins().filter(t=>ukey(t)!==ukey(current)).map((t,i)=>`<div class="note">${t.pic?`<img class="prof" src="${t.pic}">`:''}<b>${t.title||''} ${t.surname} ${t.name? t.name[0]:''}</b> - Grades: ${getUserGrades(t).join(', ')||'No Grade'} - ${t.subject} - <b>Username: ${uname(t)}</b> - ${t.cell||''} - ${t.locked?'LOCKED':'Active'}<br><label>Grades</label>${gradeCheckboxes('tg_'+uname(t), getUserGrades(t))}
+${isMainAdmin()?`<input id="tp${i}" type="password" placeholder="New Password for ${uname(t)}"><button onclick="updateTeacherGrades('${uname(t)}')">Update Grades</button><button onclick="changeAdminPass('${uname(t)}',${i})">Change Admin Password</button><button onclick="unlockUser('${uname(t)}')">Unlock</button>${isMainUser(t)?'<b>MAIN ADMIN - Cannot Delete</b>':`<button class="red" onclick="deleteUser('${uname(t)}')">Delete Teacher</button>`}`:`<p style="text-align:center;color:#ef4444"><b>View Only - Only Main Admin can Change Password, Unlock or Delete.</b></p>`}
+</div>`).join('')||'<p>No other admins</p>'}
 <div class="card"><h2>Learners Details</h2><div class="grid">${myLearners().map(l=>learnerCard(l)).join('')}</div>${myLearners().length?'':'<p>No approved learners yet</p>'}</div>`;
+if(!isMainAdmin()){let at=document.getElementById('addTeacherCard');if(at)at.style.display='none';}
 }
 if(p==='learnerProfile'){
   let l = window.viewLearner;
@@ -465,17 +474,27 @@ if(picInput.files[0]){readPic(picInput,p=>{if(u) u.pic=p;current.pic=p;save();up
 save();updateGreeting();alert('Admin Profile Saved - Top now shows: '+getGreeting(current));renderDash();openPage('adminSettings');
 }catch(e){alert(e.message)}
 }
-function updateProfile(){try{
-if((document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade)){if(current.role!=='learner'){current.grade=(document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade);}let u=findUser(ukey(current));if(u) u.grade=current.grade}
-if(newCell.value){let np=formatCell(newCell.value.trim());current.cell=np;let u=findUser(ukey(current));if(u) u.cell=np}if(cpNew.value){current.pass=cpNew.value;current.password=cpNew.value;let u=findUser(ukey(current));if(u){u.pass=cpNew.value;u.password=cpNew.value;}}let picInput=document.getElementById('newPic');if(picInput.files[0]){readPic(picInput,p=>{current.pic=p;let u=findUser(ukey(current));if(u) u.pic=p;save();updateGreeting();alert('Profile Updated');openPage('profile')});return}save();updateGreeting();alert('Profile Updated');openPage('profile')}catch(e){alert(e.message)}}
-function addTeacher(){try{if(!tUser.value.trim())return alert('Username is COMPULSORY for Teacher - Enter Username');
+function updateProfile(){try{if((document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade)){if(current.role!=='learner'){current.grade=(document.getElementById('newGrade')?document.getElementById('newGrade').value:current.grade);}let u=findUser(ukey(current));if(u) u.grade=current.grade}if(newCell.value){let np=formatCell(newCell.value.trim());current.cell=np;let u=findUser(ukey(current));if(u) u.cell=np}if(cpNew.value){current.pass=cpNew.value;current.password=cpNew.value;let u=findUser(ukey(current));if(u){u.pass=cpNew.value;u.password=cpNew.value;}}let picInput=document.getElementById('newPic');if(picInput.files[0]){readPic(picInput,p=>{current.pic=p;let u=findUser(ukey(current));if(u) u.pic=p;save();updateGreeting();alert('Profile Updated');openPage('profile')});return}save();updateGreeting();alert('Profile Updated');openPage('profile')}catch(e){alert(e.message)}}
+function addTeacher(){if(!requireMain())return;try{
+if(!tUser.value.trim())return alert('Username is COMPULSORY for Teacher');
 if(findUser(tUser.value.trim()))return alert('Username exists - choose another one');
-let cell=tCell.value?formatCell(tCell.value):'';let tg=getSelectedGrades('t');readPic(document.getElementById('tPic'),pic=>{DB.users.push({name:sentenceCase(tName.value),surname:sentenceCase(tSurname.value),title:document.getElementById('tTitle').value,user:tUser.value,username:tUser.value,pass:tPass.value,password:tPass.value,role:'admin',school:current.school,grades:tg,grade:tg[0]==='All Grades'?'':tg[0],cell:cell,email:tEmail.value,subject:tSubject.value,pic:pic,failed:0,locked:false,status:'Approved',approved:true});save();alert('Teacher Added (as Admin) - Grades: '+tg.join(', '));openPage('adminSettings')})}catch(e){alert(e.message)}}
-function changeAdminPass(user,i){let np=document.getElementById('tp'+i).value;let u=findUser(user);if(u){u.pass=np;u.password=np;} save();alert('Admin Password Changed')}
-function updateTeacherGrades(user){let g=getSelectedGrades('tg_'+user);let u=findUser(user);if(u){u.grades=g;u.grade=g[0]==='All Grades'?'':g[0];} save();alert('Teacher Grades Updated to '+g.join(', '));openPage('adminSettings')}
+// NEW - School Name
+let tSchool=document.getElementById('tSchool')?document.getElementById('tSchool').value.trim():'';
+if(!tSchool) tSchool=current.school||'';
+if(!tSchool) return alert('Enter Name of School for Teacher');
+let cell=tCell.value?formatCell(tCell.value):'';let tg=getSelectedGrades('t');
+readPic(document.getElementById('tPic'),function(pic){
+DB.users.push({name:sentenceCase(tName.value),surname:sentenceCase(tSurname.value),title:document.getElementById('tTitle').value,cell:cell,email:tEmail.value,subject:tSubject.value,school:tSchool,grades:tg,user:tUser.value.trim(),pass:tPass.value,role:'admin',isMain:false,pic:pic,status:'Approved',approved:true});
+save();alert('Teacher added at '+tSchool);openPage('adminSettings');
+});
+}catch(e){alert(e.message)}}
+function changeAdminPass(user,i){if(!requireMain())return;let np=document.getElementById('tp'+i).value;if(!np)return alert('Enter new password');let u=findUser(user);if(!u)return;if(isMainUser(u))return alert('You cannot change Main Admin password!');u.pass=np;u.password=np;save();alert('Admin Password Changed')}
+
+function updateTeacherGrades(user){if(!requireMain())return;let g=getSelectedGrades('tg_'+user);let u=findUser(user);if(!u)return;u.grades=g;u.grade=g[0]==='All Grades'?'':g[0];save();alert('Teacher Grades Updated to '+g.join(', '));openPage('adminSettings')}
+
 function updateLearnerGrade(user){let g=document.getElementById('lg_'+user).value;let u=findUser(user);if(u){u.grade=g;u.grades=[g];} save();alert('Learner Grade Updated to '+g);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
 function approveLearner(user){let u=findUser(user);if(u){u.status='Approved';u.approved=true;} save();alert('Approved ✅ '+(u?u.surname+' '+u.name:'')+' can now login');if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
-function rejectLearner(user){if(!confirm('Reject '+user+'? They will NOT be able to login.'))return;let u=findUser(user);if(u){u.status='Rejected';u.approved=false;} save();alert('Rejected ❌ '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
+function rejectLearner(user){if(!confirm('Reject '+user+'? They will NOT be able to login.'))return;let u=findUser(user);if(!u){u.status='Rejected';u.approved=false;} save();alert('Rejected ❌ '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
 function setTempPass(user){let np=document.getElementById('lp_'+user).value;if(!np) return alert('Type New Password first');let u=findUser(user);if(u){u.pass=np;u.password=np;} save();alert('Learner Password Changed to: '+np);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
 function togglePass(id){
   let el=document.getElementById(id);
@@ -509,8 +528,10 @@ function resetLearnerUsername(oldName){
   if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerefile'); return; }
   openPage('adminSettings');
 }
-function unlockUser(user){let u=findUser(user);if(u){u.locked=false;u.failed=0;} save();alert('Unlocked '+user);if(window.viewLearner && uname(window.viewLearner)===user){ openPage('learnerProfile'); return; } openPage('adminSettings')}
-function deleteUser(user){if(!confirm('Delete '+user+'?'))return;DB.users=DB.users.filter(x=>(x.user||x.username)!==user);save();if(window.viewLearner && uname(window.viewLearner)===user){ window.viewLearner=null; } openPage('adminSettings')}
+function unlockUser(user){if(!requireMain())return;let u=findUser(user);if(!u)return;u.locked=false;u.failed=0;save();alert('Unlocked '+user);openPage('adminSettings')}
+
+function deleteUser(user){let _t=findUser(user);if(isMainUser(_t))return alert('You cannot delete the Main Admin!');if(!requireMain())return;if(!confirm('Delete '+user+'?'))return;DB.users=DB.users.filter(x=>(x.user||x.username)!==user);save();openPage('adminSettings');}
+
 function addNote(){
 let f=document.getElementById('nFile');let grades=getSelectedGrades('n');
 if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.notes.push({title:nTitle.value,text:nText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,school:current.school,by:ukey(current)});save();openPage('notes')};r.readAsDataURL(f.files[0]);}
