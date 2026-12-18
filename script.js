@@ -2,7 +2,7 @@
 function uname(u){ return (u && (u.user || u.username)) || 'No username'; }
 function ukey(u){ return (u && (u.user || u.username)) || ''; }
 function findUser(name){ return DB.users.find(x=> (x.user||x.username) === name); }
-function show(a,b){document.getElementById(a).classList.remove('hidden');document.getElementById(b).classList.add('hidden')}
+function show(a,b){var x=document.getElementById(a);if(x)x.classList.remove('hidden');var y=document.getElementById(b);if(y)y.classList.add('hidden');}
 function showForgot(){show('forgotBox','loginBox')}
 function isStrong(p){return /[A-Z]/.test(p)&&/[a-z]/.test(p)&&/[0-9]/.test(p)&&/[^A-Za-z0-9]/.test(p)}
 function sentenceCase(s){s=(s||'').trim().toLowerCase();return s?s[0].toUpperCase()+s.slice(1):''}
@@ -200,17 +200,17 @@ else{alert('Wrong password. Admin does not lock. Try again.');return;}
 }
 u.failed=0;if(ukey(u)==='admin'&&!u.isMain){u.isMain=true;}save();current=u;
 try{ sessionStorage.setItem('portalSession', ukey(u)); }catch(e){}
-authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();
+authPage.classList.add('hidden');dashPage.classList.remove('hidden');updateGreeting();renderDash();var lf=document.getElementById('logoutFooter');if(lf)lf.style.display='block';
 }
 function togglePass(id){let e=document.getElementById(id);if(!e)return;e.type=(e.type==='password'?'text':'password');}
 function viewPasswords(){if(current.role!=='admin'&&current.role!=='teacher'){alert('Admin only');return;}let users=DB.users||{};let list='';for(let k in users){let u=users[k];if(!sameSchool(u.school,current.school))continue;list+='<div class="note"><b>'+(u.name||k)+'</b> | User: '+k+' | Role: '+u.role+' | Pass: <b>'+(u.pass||'(no password saved)')+'</b> | Grade: '+(u.grade||'')+'</div>';}if(!list)list='<p>No users found</p>';let a=document.getElementById('contentPage');if(a)a.innerHTML='<div class="card"><h2>Password Viewer - Admin Only</h2><p>Use this ONLY to help a learner who forgot. Do not share.</p>'+list+'<button onclick="backToDash()">Back</button></div>';}
-function logout(){current=null;try{ sessionStorage.removeItem('portalSession'); }catch(e){} dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden')}
+function logout(){current=null;try{ sessionStorage.removeItem('portalSession'); }catch(e){} dashPage.classList.add('hidden');contentPage.classList.add('hidden');authPage.classList.remove('hidden');show('loginBox','forgotBox');show('loginBox','registerBox');var f=document.getElementById('logoutFooter');if(f)f.style.display='none';}
 function requestReset(){let u=findUser(forgotUser.value);if(!u)return alert('Username not found');DB.resets.push({user:uname(u),school:u.school,newPass:forgotNew.value,status:'Pending'});save();alert('Request sent to Admin of '+u.school);show('loginBox','forgotBox')}
 function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
 function renderDash(){
 let ag=document.getElementById('adminGrid'),lg=document.getElementById('learnerGrid');ag.innerHTML='';lg.innerHTML='';
-if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Learner Questions',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
-else lg.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`)+card('🚪','Logout',`logout()`);
+if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
+else lg.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
 updateChatBadge();
 }
 function backToDash(){contentPage.classList.add('hidden');dashPage.classList.remove('hidden')}
@@ -251,9 +251,9 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <label>Title</label><select id="adminTitle"><option ${current.title==='Mr'?'selected':''}>Mr</option><option ${current.title==='Mrs'?'selected':''}>Mrs</option><option ${current.title==='Ms'?'selected':''}>Ms</option><option ${current.title==='Miss'?'selected':''}>Miss</option><option ${current.title==='Dr'?'selected':''}>Dr</option><option ${current.title==='Prof'?'selected':''}>Prof</option></select>
 <label>Admin Surname</label><input id="adminSurname" value="${current.surname||''}" placeholder="Surname - e.g. Mathebula">
 <label>Admin Name</label><input id="adminName" value="${current.name}" placeholder="Name">
-<label>Grades - Choose Grades You Teach (Dropdown)</label>${gradeCheckboxes('admin', getUserGrades(current))}
-<label>Admin Cell * COMPULSORY (10 digits)</label><input id="adminCell" value="" placeholder="Cell - 10 digits">
-<label>Admin Email * COMPULSORY</label><input id="adminEmail" value="${current.email||''}" placeholder="Email">
+<label>Choose Grades You Teach</label>${gradeCheckboxes('admin', getUserGrades(current))}
+<label>Admin Cell *  (10 digits)</label><input id="adminCell" value="" placeholder="Cell - 10 digits">
+<label>Admin Email * </label><input id="adminEmail" value="${current.email||''}" placeholder="Email">
 <label>Subject</label><input id="adminSubject" value="${current.subject||''}" placeholder="Subject">
 <label>Name of School - Type YOUR school here</label><input id="adminSchool" value="${current.school||''}" placeholder="Name of School">
 <label>New Password</label><input id="adminNewPass" type="password" placeholder="New Password">
@@ -264,8 +264,8 @@ ${current.pic?`<img id="adminBigPic" class="profile-big" src="${current.pic}">`:
 <div class="card" id="addTeacherCard"><h2>Admin Details - Add Teacher</h2>
 <label>Title</label><select id="tTitle"><option>Mr</option><option>Mrs</option><option>Ms</option><option>Miss</option><option>Dr</option><option>Prof</option></select>
 <input id="tSurname" placeholder="Teacher Surname"><input id="tName" placeholder="Teacher Name">
-<label>Grades - Choose Grades Teaches</label>${gradeCheckboxes('t',[])}
-<input id="tCell" placeholder="Teacher Cell - 10 digits" maxlength="10"><input id="tEmail" placeholder="Teacher Email"><input id="tSubject" placeholder="Subject">
+<label>Choose Grades Teaches</label>${gradeCheckboxes('t',[])}
+<input id="tCell" placeholder="Teacher Cell" maxlength="10"><input id="tEmail" placeholder="Teacher Email" ><input id="tSubject" placeholder="Subject">
 <label><b>Name of School</b></label>
 <input id="tSchool" placeholder="Name of School">
 <input id="tUser" placeholder="Username"><input id="tPass" type="password" placeholder="Password"><label>Profile Picture</label><input id="tPic" type="file" accept="image/*"><button class="green" onclick="addTeacher()">Add Teacher</button>
@@ -303,7 +303,14 @@ if(p==='learnerProfile'){
 if(p==='profile'){
 a.innerHTML=`<div class="card"><h2>My Profile - All Registration Info</h2>
 <div class="profile-header"><div class="profile-wrap">${current.pic?`<img class="profile-big" src="${current.pic}">`:`<div class="profile-placeholder">👤</div>`}<div class="camera-btn" onclick="document.getElementById('newPic').click()">📷</div></div><div class="profile-name">${current.surname||''} <span class="verified-badge">✓</span></div><p class="profile-sub">${current.name} • ${current.grade} • ${current.school} • Learner</p><p class="profile-sub"><b>Username: ${uname(current)}</b></p></div>
-<p><b>Name:</b> ${current.surname} ${current.name}</p><p><b>Username:</b> ${uname(current)}</p><p><b>School:</b> ${current.school}</p><p><b>Grade:</b> ${current.grade||''}</p><p><b>Cell:</b> ${current.cell||''}</p><p><b>Email:</b> ${current.email||''}</p><p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p><p><b>Status:</b> ${current.status||'Approved'}</p>
+<p><b>Name:</b> ${current.surname} ${current.name}</p>
+<p><b>Username:</b> ${uname(current)}</p>
+<p><b>School:</b> ${current.school}</p>
+<p><b>Grade:</b> ${current.grade||''}</p>
+<p><b>Cell:</b> ${current.cell||''}</p>
+<p><b>Email:</b> ${current.email||''}</p>
+<p><b>Parent:</b> ${current.parentSurname||''} ${current.parentName||''} (${current.parentRel||''}) - ${current.parentCell||''} Alt: ${current.parentAlt||''}</p>
+<p><b>Status:</b> ${current.status||'Approved'}</p>
 ${current.role==='learner'?'<p><b>Grade: '+current.grade+'</b> - Only Admin can change your Grade</p>':'<label>Grade - Your Grade</label><select id="newGrade">'+gradeOptions(current.grade)+'</select>'}<label>Update Cell (10 digits)</label><input id="newCell" value="" placeholder="Cell - 10 digits"><label>Profile Picture</label><input id="newPic" type="file" accept="image/*"><label>Change Password</label><input id="cpNew" type="password" placeholder="New Password"><button onclick="updateProfile()">Update</button></div>`;
 }
 if(p==='content'){
@@ -363,19 +370,28 @@ let chatHtml='';
 for(let i=0;i<all.length;i++){let c=all[i];let btns='';btns+=' <button class="blue" onclick="replyChat('+DB.chats.indexOf(c)+')">Reply</button>';if(current.role!=='learner'){btns+=' <button class="red" onclick="delChat('+DB.chats.indexOf(c)+')">Delete</button>';}let replyHtml='';if(c.replyTo){replyHtml='<div style="font-size:12px;color:#555;border-left:3px solid #007bff;padding-left:6px;margin-bottom:4px;">Reply to '+c.replyTo+'</div>';}chatHtml+='<div class="note">'+replyHtml+'<b>'+c.from+':</b> '+c.text+btns+'</div>';}
 if(!chatHtml) chatHtml='<p>No messages yet - Be the first to share!</p>';
 let sendHtml='';if(current.role==='learner' || current.role!=='learner'){let rep='';if(window.replyToText){rep='<div class="note">Replying to: <b>'+window.replyToText+'</b> <button onclick="cancelReply()">Cancel</button></div>';}sendHtml=rep+'<textarea id="chatText" placeholder="Type reply or message..."></textarea><button onclick="sendChat()">Send</button>';}
-a.innerHTML='<div class="card"><h2>Chat - Share Ideas</h2><p>Messages show immediately - Reply to any message - Admin can delete</p>'+sendHtml+'<h3>Messages</h3>'+chatHtml+'</div>';
+a.innerHTML='<div class="card"><h2>Chat - Share Ideas</h2><p>Reply to any message</p>'+sendHtml+'<h3>Messages</h3>'+chatHtml+'</div>';
 }
 if(p==='marksheet'){
 let tasks=getMarksheetTasks();
-let rows=current.role!=='learner'?myLearners():[current];
+let rows=current.role==='learner'?[current]:myLearners().filter(l=>{let mg=getUserGrades(current);if(mg.includes('All Grades'))return true;return mg.includes(l.grade);});
 let data=rows.map((l,li)=>{
   let cells=tasks.map(t=>getTaskMark(t,ukey(l)));
   let ts=cells.reduce((a,c)=>a+(c?c.score:0),0);
   let tt=cells.reduce((a,c)=>a+(c?c.total:0),0);
   return {learner:l,li:li,cells:cells,ts:ts,tt:tt};
 });
+let gradeOrder=g=>g==='Grade 10'?1:g==='Grade 11'?2:g==='Grade 12'?3:99;
+data.sort((a,b)=>gradeOrder(a.learner.grade)-gradeOrder(b.learner.grade));
 let head=`<tr><th>Surname and Name</th>${tasks.map(t=>`<th>${t.title}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
+let lastGrade='';
 let body=data.map(r=>{
+  let gradeHead='';
+  let isNewGrade=(r.learner.grade!==lastGrade);
+  if(isNewGrade){
+    lastGrade=r.learner.grade;
+    gradeHead=`<tr><td colspan="99" style="background:#1e40af;color:#fff;font-weight:bold;text-align:left">📚 ${lastGrade||'No Grade'}</td></tr>`;
+  }
   let tds=r.cells.map((c,ti)=>{
     let t=tasks[ti];
     if(!c){
@@ -387,9 +403,9 @@ let body=data.map(r=>{
     if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / <input id="mmT_${ti}_${r.li}" type="number" value="${c.total}" style="width:55px"> <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td style="${cls}">${pf}</td>`;
     return `<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`;
   }).join('');
-  return `<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
+  return (isNewGrade?gradeHead+head:'')+`<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
 }).join('');
-a.innerHTML=`<div class="card"><h2>Marksheet - ${current.school}</h2><p>Tasks in creation order - Assignment / PAT / Quiz as you gave them. Assignment marks are typed by you.</p><div style="overflow-x:auto"><table><tr>${head}</tr>${body}</table></div>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
+a.innerHTML=`<div class="card"><h2>${current.school}</h2><p><font face=:algerian">Grade</font></p><div style="overflow-x:auto"><table><tr>${body}</table></div>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
 }
 if(p==='reset'){
 let list=DB.resets.filter(r=>sameSchool(r.school,current.school));
@@ -405,7 +421,9 @@ if(p==='attendance'){
 if(current.role!=='learner'){
 let filterGrade=window.attFilterGrade||'All Grades';
 let learners=myLearners().filter(l=>filterGrade==='All Grades'||l.grade===filterGrade);
-a.innerHTML=`<div class="card"><h2>Attendance - ${current.school} - ${date}</h2><label>Show Grade</label><select id="attGradeFilter" onchange="window.attFilterGrade=this.value;openPage('attendance')"><option ${filterGrade==='All Grades'?'selected':''}>All Grades</option>${['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g=>`<option ${filterGrade===g?'selected':''}>${g}</option>`).join('')}</select><table><tr><th>Learner</th><th>Grade</th><th>Username</th><th>Status</th></tr>${learners.map((l,i)=>`<tr><td>${l.surname} ${l.name}</td><td><span class="grade-tag">${l.grade||'No Grade'}</span></td><td>${uname(l)}</td><td><select id="att${i}"><option>Present</option><option>Absent</option></select></td></tr>`).join('')}</table><button onclick="saveAttendanceFiltered('${date}')">Save</button><h3>History</h3>${DB.attendance.filter(x=>sameSchool(x.school,current.school)).map(x=>`<p>${x.date} - ${x.learner} - ${x.grade||''} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`;
+let histHtml=DB.attendance.filter(x=>sameSchool(x.school,current.school)).map(x=>`<p>${x.date} - ${x.learner} - ${x.grade||''} - ${x.status} <button onclick="delAttendance(${DB.attendance.indexOf(x)})" style="background:#dc2626;color:#fff;border:none;padding:4px 10px;margin-left:8px">Delete</button></p>`).join('')||'<p>None</p>';
+let delAllBtn=`<br><button onclick="clearAttendance()" style="background:#dc2626;color:#fff;border:none;padding:10px;margin-top:10px">Delete All Attendance History</button>`;
+a.innerHTML=`<div class="card"><h2>Attendance - ${current.school} - ${date}</h2><label>Show Grade</label><select id="attGradeFilter" onchange="window.attFilterGrade=this.value;openPage('attendance')"><option ${filterGrade==='All Grades'?'selected':''}>All Grades</option>${['Grade 7','Grade 8','Grade 9','Grade 10','Grade 11','Grade 12'].map(g=>`<option ${filterGrade===g?'selected':''}>${g}</option>`).join('')}</select><table><tr><th>Learner</th><th>Grade</th><th>Username</th><th>Status</th></tr>${learners.map((l,i)=>`<tr><td>${l.surname} ${l.name}</td><td><span class="grade-tag">${l.grade||'No Grade'}</span></td><td>${uname(l)}</td><td><select id="att${i}"><option>Present</option><option>Absent</option></select></td></tr>`).join('')}</table><button onclick="saveAttendanceFiltered('${date}')">Save</button><h3>History</h3>${DB.attendance.filter(x=>sameSchool(x.school,current.school)).map(x=>`<p>${x.date} - ${x.learner} - ${x.grade||''} - ${x.status} <button onclick="delAttendance(${DB.attendance.indexOf(x)})" style="background:#dc2626;color:#fff;border:none;padding:4px 10px;margin-left:8px;cursor:pointer">Delete</button></p>`).join('')||'<p>None</p>'}<br><button onclick="clearAttendance()" style="background:#dc2626;color:#fff;border:none;padding:10px;margin-top:10px;cursor:pointer">Delete All Attendance History</button></div>`;
 }else{let mine=DB.attendance.filter(x=>x.learner===ukey(current));a.innerHTML=`<div class="card"><h2>My Attendance - ${current.grade} - Username: ${uname(current)}</h2>${mine.map(x=>`<p>${x.date} - ${x.grade||current.grade} - ${x.status}</p>`).join('')||'<p>None</p>'}</div>`}
 }
 if(p==='pat'){
@@ -478,7 +496,6 @@ function updateProfile(){try{if((document.getElementById('newGrade')?document.ge
 function addTeacher(){if(!requireMain())return;try{
 if(!tUser.value.trim())return alert('Username is COMPULSORY for Teacher');
 if(findUser(tUser.value.trim()))return alert('Username exists - choose another one');
-// NEW - School Name
 let tSchool=document.getElementById('tSchool')?document.getElementById('tSchool').value.trim():'';
 if(!tSchool) tSchool=current.school||'';
 if(!tSchool) return alert('Enter Name of School for Teacher');
@@ -525,7 +542,7 @@ function resetLearnerUsername(oldName){
   if(window.viewLearner && uname(window.viewLearner)===oldName){ window.viewLearner = u; }
   save();
   alert('Username Reset ✅\nOld: '+oldName+'\nNew: '+newName+'\nTell learner to login with NEW username.');
-  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerefile'); return; }
+  if(window.viewLearner && uname(window.viewLearner)===newName){ openPage('learnerProfile'); return; }
   openPage('adminSettings');
 }
 function unlockUser(user){if(!requireMain())return;let u=findUser(user);if(!u)return;u.locked=false;u.failed=0;save();alert('Unlocked '+user);openPage('adminSettings')}
@@ -566,7 +583,6 @@ function sendChat(){let rt=window.replyToText||'';DB.chats.push({from:ukey(curre
 function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
 function replyChat(idx){let c=DB.chats[idx];if(!c)return;window.replyToText=c.from+': '+c.text;openPage('chat');setTimeout(function(){let t=document.getElementById('chatText');if(t)t.focus();},100);}
 function cancelReply(){window.replyToText='';openPage('chat')}
-function delChat(idx){if(!confirm('Delete this message?'))return;DB.chats.splice(idx,1);save();openPage('chat')}
 function approveChat(idx){DB.chats[idx].approved=true;save();openPage('chat')}
 function approveReset(idx){let r=DB.resets[idx];let u=findUser(r.user);if(u){u.pass=r.newPass;u.password=r.newPass;} r.status='Approved';save();alert('Approved');openPage('reset')}
 function saveAttendance(date){myLearners().forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.school,grade:l.grade,date:date,status:document.getElementById('att'+i).value})});save();alert('Attendance Saved')}
@@ -661,4 +677,17 @@ function tryAutoLogin(){
   contentPage.classList.add('hidden');
   updateGreeting();
   renderDash();
+  var lf2=document.getElementById('logoutFooter');if(lf2)lf2.style.display='block';
+}
+function delAttendance(idx){
+  if(!confirm('Delete this attendance record?'))return;
+  DB.attendance.splice(idx,1);
+  save();
+  openPage('attendance');
+}
+function clearAttendance(){
+  if(!confirm('Delete ALL attendance history for '+current.school+'?'))return;
+  DB.attendance=DB.attendance.filter(x=>!sameSchool(x.school,current.school));
+  save();
+  openPage('attendance');
 }
