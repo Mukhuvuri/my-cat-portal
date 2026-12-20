@@ -31,7 +31,7 @@
 <button onclick="show('loginBox','forgotBox')">Back</button>
 </div>
 <div class="card hidden" id="registerBox">
-<h2>Registration Form - Learner Only</h2>
+<h2>Registration Form</h2>
 <input id="rName" placeholder="Learner Name">
 <input id="rSurname" placeholder="Learner Surname">
 <input id="rUser" placeholder="Username">
@@ -53,7 +53,7 @@
 <select id="rSchoolSelect" onchange="schoolSelectChange()"></select>
 <input id="rSchool" placeholder="Name of School">
 <button class="green" onclick="register()">Register</button>
-<button onclick="show('loginBox','registerBox')">Back to Login</button>
+<button onclick="show('loginBox','registerBox')"><p>Already have an account</p>Back to Login</button>
 </div>
 </div>
 <div id="dashPage" class="hidden">
@@ -72,5 +72,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase.js"></script>
 <script src="script.js"></script>
+<script src="timetable.js"></script>
 </body>
 </html>

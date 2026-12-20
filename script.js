@@ -209,8 +209,8 @@ function requestReset(){let u=findUser(forgotUser.value);if(!u)return alert('Use
 function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
 function renderDash(){
 let ag=document.getElementById('adminGrid'),lg=document.getElementById('learnerGrid');ag.innerHTML='';lg.innerHTML='';
-if(current.role==='admin') ag.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
-else lg.innerHTML=card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
+if(current.role==='admin') ag.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
+else lg.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
 updateChatBadge();
 }
 function backToDash(){contentPage.classList.add('hidden');dashPage.classList.remove('hidden')}
@@ -230,6 +230,7 @@ function learnerCard(l){
   </div>`;
 }
 function openPage(p){
+  if(p==='timetable'){ openTimetable(); return; }
 if(p==='adminSettings' && current && current.role!=='admin'){
 alert('Learners cannot access Admin Settings - Opening My Profile instead');
 p='profile';
@@ -690,4 +691,112 @@ function clearAttendance(){
   DB.attendance=DB.attendance.filter(x=>!sameSchool(x.school,current.school));
   save();
   openPage('attendance');
+}
+
+function getTT(){
+  let saved = JSON.parse(localStorage.getItem('myTimetable_' + ttGrade) || 'null');
+  if(saved) return saved;
+  return [
+    {period:"01", time1:"07:00 - 08:00", mon:"", tue:"", wed:"", thu:"", time2:"07:30 - 08:30", fri:""},
+    {period:"02", time1:"08:00 - 09:00", mon:"", tue:"", wed:"", thu:"", time2:"08:30 - 09:30", fri:""},
+    {period:"Break", time1:"09:00 - 09:30", mon:"BREAK", tue:"BREAK", wed:"BREAK", thu:"BREAK", time2:"09:30 - 10:00", fri:"BREAK"},
+    {period:"03", time1:"09:30 - 10:30", mon:"", tue:"", wed:"", thu:"", time2:"10:00 - 11:00", fri:""},
+    {period:"04", time1:"10:30 - 11:30", mon:"", tue:"", wed:"", thu:"", time2:"11:00 - 12:00", fri:""},
+  ];
+}
+
+function openTimetable(){
+  document.getElementById('dashPage').classList.add('hidden');
+  document.getElementById('contentPage').classList.remove('hidden');
+  document.getElementById('logoutFooter').style.display = 'none';
+  renderTimetable();
+}
+
+function renderTimetable(){
+  let data = getTT();
+  let isAdmin = current && current.role === 'admin';
+  let html = `<div class="tt-wrap">
+    <h2>📚 Timetable - ${ttGrade}</h2>
+    <p style="color:#64748b;margin-bottom:10px">${isAdmin ? 'Type subjects in the boxes, then press SAVE.' : 'Your timetable for this week.'}<br>Period | Time | Monday | Tuesday | Wednesday | Thursday | Time | Friday</p>
+    <label>Choose Grade:</label>
+    <select onchange="ttGrade=this.value; renderTimetable()" style="padding:10px;border-radius:8px;font-weight:bold;margin-bottom:15px">
+      <option ${ttGrade==="Grade 10"?"selected":""}>Grade 10</option>
+      <option ${ttGrade==="Grade 11"?"selected":""}>Grade 11</option>
+      <option ${ttGrade==="Grade 12"?"selected":""}>Grade 12</option>
+    </select>
+    <div class="tt-day-btns">
+      <button class="active" onclick="ttFilter('all',this)">Show All</button>
+      <button onclick="ttFilter('mon',this)">Monday</button>
+      <button onclick="ttFilter('tue',this)">Tuesday</button>
+      <button onclick="ttFilter('wed',this)">Wednesday</button>
+      <button onclick="ttFilter('thu',this)">Thursday</button>
+      <button onclick="ttFilter('fri',this)">Friday</button>
+    </div>
+    <table id="ttTable">
+      <thead><tr>
+        <th data-col="period">Period</th>
+        <th data-col="time1">Time</th>
+        <th data-col="mon">Monday</th>
+        <th data-col="tue">Tuesday</th>
+        <th data-col="wed">Wednesday</th>
+        <th data-col="thu">Thursday</th>
+        <th data-col="time2">Time</th>
+        <th data-col="fri">Friday</th>
+      </tr></thead><tbody>`;
+
+  data.forEach((r, i)=>{
+    if(isAdmin){
+      html += `<tr>
+        <td data-col="period"><input data-field="period" data-i="${i}" value="${r.period}"></td>
+        <td data-col="time1"><input class="time-input" data-field="time1" data-i="${i}" value="${r.time1}"></td>
+        <td data-col="mon"><input data-field="mon" data-i="${i}" value="${r.mon}" placeholder="Subject"></td>
+        <td data-col="tue"><input data-field="tue" data-i="${i}" value="${r.tue}" placeholder="Subject"></td>
+        <td data-col="wed"><input data-field="wed" data-i="${i}" value="${r.wed}" placeholder="Subject"></td>
+        <td data-col="thu"><input data-field="thu" data-i="${i}" value="${r.thu}" placeholder="Subject"></td>
+        <td data-col="time2"><input class="time-input" data-field="time2" data-i="${i}" value="${r.time2}"></td>
+        <td data-col="fri"><input data-field="fri" data-i="${i}" value="${r.fri}" placeholder="Subject"></td>
+      </tr>`;
+    } else {
+      html += `<tr>
+        <td data-col="period">${r.period}</td>
+        <td data-col="time1">${r.time1}</td>
+        <td data-col="mon">${r.mon}</td>
+        <td data-col="tue">${r.tue}</td>
+        <td data-col="wed">${r.wed}</td>
+        <td data-col="thu">${r.thu}</td>
+        <td data-col="time2">${r.time2}</td>
+        <td data-col="fri">${r.fri}</td>
+      </tr>`;
+    }
+  });
+
+  html += `</tbody></table>`;
+  if(isAdmin) html += `<button class="tt-save" onclick="saveTimetable()">💾 SAVE TIMETABLE</button><p style="text-align:center;color:#22c55e;font-weight:bold;margin-top:10px" id="ttMsg"></p>`;
+  html += `</div>`;
+  document.getElementById('contentArea').innerHTML = html;
+}
+
+function saveTimetable(){
+  let data = getTT();
+  document.querySelectorAll('#ttTable input').forEach(inp=>{
+    let i = parseInt(inp.getAttribute('data-i'));
+    let f = inp.getAttribute('data-field');
+    data[i][f] = inp.value;
+  });
+  localStorage.setItem('myTimetable_' + ttGrade, JSON.stringify(data));
+  document.getElementById('ttMsg').innerText = "✅ Saved! " + ttGrade + " timetable saved.";
+}
+
+function ttFilter(day, btn){
+  document.querySelectorAll('.tt-day-btns button').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.querySelectorAll('#ttTable [data-col]').forEach(cell=>{
+    let col = cell.getAttribute('data-col');
+    if(day === 'all') cell.style.display = '';
+    else if(col === 'period') cell.style.display = '';
+    else if(col === day) cell.style.display = '';
+    else if((day==='mon'||day==='tue'||day==='wed'||day==='thu') && col==='time1') cell.style.display = '';
+    else if(day==='fri' && col==='time2') cell.style.display = '';
+    else cell.style.display = 'none';
+  });
 }
