@@ -128,3 +128,14 @@ h1, h2, h3, h4, h5, h6,
   color:#1e40af !important;
   text-shadow:none !important;
 }
+/* ===== LIVE BACKGROUND WALLPAPER - ANIMATED GRADIENT ===== */
+html, body, #authPage, #dashPage, #contentPage, #contentArea{
+  background: linear-gradient(115deg, #FF00B8, #A100FF, #4F46E5, #2563EB, #00C2FF, #FF00B8) !important;
+  background-size: 300% 300% !important;
+  animation: liveWallpaper 12s ease infinite !important;
+}
+@keyframes liveWallpaper{
+  0%{ background-position: 0% 50%; }
+  50%{ background-position: 100% 50%; }
+  100%{ background-position: 0% 50%; }
+}
