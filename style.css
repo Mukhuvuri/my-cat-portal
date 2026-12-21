@@ -139,3 +139,13 @@ html, body, #authPage, #dashPage, #contentPage, #contentArea{
   50%{ background-position: 100% 50%; }
   100%{ background-position: 0% 50%; }
 }
+/* DARKER TOP HEADER */
+.header, .topbar, .top-bar, .welcome, .welcome-banner, .hero, .banner {
+  background: linear-gradient(135deg, #1A0033, #3A0066, #4A148C) !important;
+  color: white !important;
+}
+.header h1, .header h2, .header h3, .header p, .header span,
+.topbar h1, .topbar h2, .topbar h3, .topbar p, .topbar span,
+.welcome h1, .welcome h2, .welcome h3, .welcome p, .welcome span {
+  color: white !important;
+}
