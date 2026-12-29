@@ -454,9 +454,10 @@ a.innerHTML=`<div class="card"><h2>${q.title} - Question ${quizIdx+1} / ${q.ques
 ${qq.type==='True/False'?`<select id="qa"><option value="">Choose answer</option><option>True</option><option>False</option></select>`:qq.type==='MCQ'?`<select id="qa"><option value="">Choose answer</option><option>A</option><option>B</option><option>C</option><option>D</option></select><p>A: ${qq.a}<br>B: ${qq.b}<br>C: ${qq.c}<br>D: ${qq.d}</p>`:qq.type==='Matching'?matchHtml:`<input id="qa" placeholder="Your answer">`}
 ${isLast?`<button onclick="submitQuizFinal()">Submit</button>`:`<button onclick="nextQuizQ()">Next</button>`}<p>No Correct / Wrong shown while answering.</p></div>`;
 }
-function nextQuizQ(){quizAnswers.push(document.getElementById('qa').value.trim());quizIdx++;renderQuizQ()}
+function nextQuizQ(){let v=document.getElementById('qa').value.trim();let qq=DB.quizzes[quizQ].questions[quizIdx];if(!v){alert('Please answer this question first. All questions are compulsory.');return;}if(qq.type==='Matching'&&qq.pairs&&v.split(',').filter(Boolean).length<qq.pairs.length){alert('Please fill in all answers in the table. All questions are compulsory.');return;}quizAnswers.push(v);quizIdx++;renderQuizQ()}
 function submitQuizFinal(){
-quizAnswers.push(document.getElementById('qa').value.trim());let q=DB.quizzes[quizQ];let score=0,total=0;
+let v=document.getElementById('qa').value.trim();let qq0=DB.quizzes[quizQ].questions[quizIdx];if(!v){alert('Please answer this question first. All questions are compulsory.');return;}if(qq0.type==='Matching'&&qq0.pairs&&v.split(',').filter(Boolean).length<qq0.pairs.length){alert('Please fill in all answers in the table. All questions are compulsory.');return;}
+quizAnswers.push(v);let q=DB.quizzes[quizQ];let score=0,total=0;
 q.questions.forEach((qq,i)=>{let m=Number(qq.marks||1);total+=m;let ans=(quizAnswers[i]||'').trim().toLowerCase();if(qq.type==='Matching'&&qq.pairs){let shuffled=(window.matchShuffledByQ||{})[i]||qq.pairs.map(p=>p.b);let map={};ans.split(',').forEach(part=>{let mm=part.trim().match(/^(\d+)\s*-\s*([a-z])/i);if(mm) map[mm[1]]=mm[2].toUpperCase();});let ok=0;qq.pairs.forEach((p,pi)=>{let want=String.fromCharCode(65+shuffled.indexOf(p.b));if(map[String(pi+1)]===want) ok++;});score+=m*ok/qq.pairs.length;}else{let cor=(qq.correct||'').trim().toLowerCase();if(ans===cor)score+=m;}});
 DB.results.push({quizId:quizQ,learner:ukey(current),score:score,total:total});save();alert('Submitted! Your Marks: '+score+' / '+total);openPage('quiz');
 }
