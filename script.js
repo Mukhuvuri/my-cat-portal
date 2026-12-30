@@ -346,7 +346,7 @@ if(p==='assignment'){
 let all=DB.assignments.filter(c=>sameSchool(c.school,current.school));
 let list=filterByGrade(all);
 if(current.role!=='learner'){
-a.innerHTML=`<div class="card"><h2>Assignment</h2><input id="aTitle" placeholder="Title"><textarea id="aText" placeholder="Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('a', getUserGrades(current))}<label>Upload Document</label><input id="aFile" type="file"><label>Appear Date</label><input id="aAppear" type="date"><label>Due Date</label><input id="aDue" type="date"><button onclick="addAssign()">Create Assignment</button>
+a.innerHTML=`<div class="card"><h2>Assignment</h2><input id="aTitle" placeholder="Title"><textarea id="aText" placeholder="Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('a', getUserGrades(current))}<label>Upload Document</label><input id="aFile" type="file"><label>Total Marks</label><input id="aTotal" type="number" placeholder="Total Marks e.g. 20"><label>Appear Date</label><input id="aAppear" type="date"><label>Due Date</label><input id="aDue" type="date"><button onclick="addAssign()">Create Assignment</button>
 <h3>Assignments Posted</h3>${list.map(c=>`<div class="note"><b>${c.title}</b> ${gradeTagMulti(c)} - Appear ${c.appear} Due ${c.due}<br>${c.text||''}<br>${c.docName?`<b>📄 ${c.docName}</b> <button class="green" onclick="downloadDoc('assignments',${DB.assignments.indexOf(c)})">⬇ Download</button>`:''} <button class="red" onclick="delItem('assignments',${DB.assignments.indexOf(c)})">Delete This</button></div>`).join('')||'<p>No assignment</p>'}
 <h3>Assignment Submissions from Learners</h3>${DB.assignSubs.filter(s=>sameSchool(s.school,current.school)).map(s=>`<div class="note"><b>${s.learner}</b> - ${s.date} - 📄 ${s.docName} <button class="green" onclick="downloadAssignSub(${DB.assignSubs.indexOf(s)})">⬇ Download Submission</button></div>`).join('')||'<p>No submissions yet</p>'}</div>`;
 }else{
@@ -384,7 +384,7 @@ let data=rows.map((l,li)=>{
 });
 let gradeOrder=g=>g==='Grade 10'?1:g==='Grade 11'?2:g==='Grade 12'?3:99;
 data.sort((a,b)=>gradeOrder(a.learner.grade)-gradeOrder(b.learner.grade));
-let head=`<tr><th>Surname and Name</th>${tasks.map(t=>`<th>${t.title}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
+let head=`<tr><th>Surname and Name</th>${tasks.map((t,ti)=>`<th>${t.title}<br><small>Total: ${t.total||0}</small>${current.role!=='learner'&&t.kind!=='quiz'?`<br><input id="taskTotal_${ti}" type="number" value="${t.total||''}" placeholder="Set total" style="width:65px"> <button onclick="setTaskTotal(${ti})">Set</button>`:''}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
 let lastGrade='';
 let body=data.map(r=>{
   let gradeHead='';
@@ -396,13 +396,13 @@ let body=data.map(r=>{
   let tds=r.cells.map((c,ti)=>{
     let t=tasks[ti];
     if(!c){
-      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / <input id="mmT_${ti}_${r.li}" type="number" placeholder="Total" style="width:55px"> <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td>-</td>`;
-      return `<td>-</td><td>-</td>`;
+      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td>-</td>`;
+            return `<td>-</td><td>-</td>`;
     }
     let pf=passFail(c.score,c.total);
     let cls=pf==='Pass'?'color:green;font-weight:bold':'color:red;font-weight:bold';
-    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / <input id="mmT_${ti}_${r.li}" type="number" value="${c.total}" style="width:55px"> <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td style="${cls}">${pf}</td>`;
-    return `<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`;
+    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td style="${cls}">${pf}</td>`;
+        return `<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`;
   }).join('');
   return (isNewGrade?gradeHead+head:'')+`<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
 }).join('');
@@ -432,7 +432,7 @@ if(p==='pat'){
 let all=DB.pats.filter(c=>sameSchool(c.school,current.school));
 let list=filterByGrade(all);
 if(current.role!=='learner'){
-a.innerHTML=`<div class="card"><h2>PAT - Practical Assessment Task - ${current.school}</h2><input id="patTitle" placeholder="PAT Title"><textarea id="patText" placeholder="PAT Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('pat', getUserGrades(current))}<label>Upload PAT Document</label><input id="patFile" type="file"><label>Appear Date</label><input id="patAppear" type="date"><label>Due Date</label><input id="patDue" type="date"><button onclick="addPat()">Create PAT</button>
+a.innerHTML=`<div class="card"><h2>PAT - Practical Assessment Task - ${current.school}</h2><input id="patTitle" placeholder="PAT Title"><textarea id="patText" placeholder="PAT Instructions"></textarea><label>Grades - Tick MULTIPLE Grades</label>${gradeCheckboxes('pat', getUserGrades(current))}<label>Upload PAT Document</label><input id="patFile" type="file"><label>Total Marks</label><input id="patTotal" type="number" placeholder="Total Marks e.g. 50"><label>Appear Date</label><input id="patAppear" type="date"><label>Due Date</label><input id="patDue" type="date"><button onclick="addPat()">Create PAT</button>
 <h3>PATs Posted</h3>${list.map(pat=>`<div class="note"><b>${pat.title}</b> ${gradeTagMulti(pat)} - Appear ${pat.appear} Due ${pat.due}<br>${pat.text||''}<br>${pat.docName?`<b>📄 ${pat.docName}</b> <button class="green" onclick="downloadDoc('pats',${DB.pats.indexOf(pat)})">⬇ Download</button>`:''} <button class="red" onclick="delItem('pats',${DB.pats.indexOf(pat)})">Delete This</button></div>`).join('')||'<p>No PAT yet</p>'}
 <h3>PAT Submissions from Learners</h3>${DB.patSubs.filter(s=>sameSchool(s.school,current.school)).map(s=>`<div class="note"><b>${s.learner}</b> - ${s.date} - 📄 ${s.docName} <button class="green" onclick="downloadPatSub(${DB.patSubs.indexOf(s)})">⬇ Download Submission</button></div>`).join('')||'<p>No submissions yet</p>'}</div>`;
 }else{
@@ -563,13 +563,13 @@ else{DB.contents.push({title:cTitle.value,text:cText.value,grades:grades,grade:g
 }
 function addAssign(){
 let f=document.getElementById('aFile');let grades=getSelectedGrades('a');
-if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')};r.readAsDataURL(f.files[0]);}
-else{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:aAppear.value||today(),due:aDue.value||today(),school:current.school,by:ukey(current)});save();openPage('assignment')}
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:aAppear.value||today(),due:aDue.value||today(),totalMarks:Number(aTotal.value||0),school:current.school,by:ukey(current)});save();openPage('assignment')};r.readAsDataURL(f.files[0]);}
+else{DB.assignments.push({title:aTitle.value,text:aText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:aAppear.value||today(),due:aDue.value||today(),totalMarks:Number(aTotal.value||0),school:current.school,by:ukey(current)});save();openPage('assignment')}
 }
 function addPat(){
 let f=document.getElementById('patFile');let grades=getSelectedGrades('pat');
-if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')};r.readAsDataURL(f.files[0]);}
-else{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:patAppear.value||today(),due:patDue.value||today(),school:current.school,by:ukey(current)});save();openPage('pat')}
+if(f&&f.files[0]){let r=new FileReader();r.onload=e=>{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:f.files[0].name,docData:e.target.result,appear:patAppear.value||today(),due:patDue.value||today(),totalMarks:Number(patTotal.value||0),school:current.school,by:ukey(current)});save();openPage('pat')};r.readAsDataURL(f.files[0]);}
+else{DB.pats.push({title:patTitle.value,text:patText.value,grades:grades,grade:grades[0],docName:'',docData:'',appear:patAppear.value||today(),due:patDue.value||today(),totalMarks:Number(patTotal.value||0),school:current.school,by:ukey(current)});save();openPage('pat')}
 }
 function submitAssign(assignIdx){
 let inp=document.getElementById('assignSub_'+assignIdx);if(!inp||!inp.files[0])return alert('Choose your Assignment file first - Drop Box');
@@ -595,10 +595,10 @@ learners.forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.sch
 }
 function getMarksheetTasks(){
   let list=[];
-  (DB.quizzes||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'quiz',idx:i,title:q.title||'Quiz',appear:q.appear||'',createdAt:q.createdAt||0}); });
-  (DB.assignments||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'assignment',idx:i,title:q.title||'Assignment',appear:q.appear||'',createdAt:q.createdAt||0}); });
-  (DB.pats||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'pat',idx:i,title:q.title||'PAT',appear:q.appear||'',createdAt:q.createdAt||0}); });
-  list.sort((a,b)=>{
+  (DB.quizzes||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'quiz',idx:i,title:q.title||'Quiz',appear:q.appear||'',createdAt:q.createdAt||0,total:(q.questions||[]).reduce((a,qq)=>a+Number(qq.marks||1),0)}); });
+  (DB.assignments||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'assignment',idx:i,title:q.title||'Assignment',appear:q.appear||'',createdAt:q.createdAt||0,total:Number(q.totalMarks||0)}); });
+  (DB.pats||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'pat',idx:i,title:q.title||'PAT',appear:q.appear||'',createdAt:q.createdAt||0,total:Number(q.totalMarks||0)}); });
+    list.sort((a,b)=>{
     let ca=a.createdAt||0, cb=b.createdAt||0;
     if(ca&&cb&&ca!==cb) return ca-cb;
     if(a.appear!==b.appear) return (a.appear||'').localeCompare(b.appear||'');
@@ -610,12 +610,12 @@ function getTaskMark(t,learnerKey){
   if(t.kind==='quiz'){
     let r=(DB.results||[]).find(x=>x.quizId===t.idx&&x.learner===learnerKey);
     if(!r) return null;
-    return {score:Number(r.score||0),total:Number(r.total||0)};
-  }
+    return {score:Number(r.score||0),total:Number(t.total||r.total||0)};
+    }
   if(!DB.manualMarks) DB.manualMarks=[];
   let m=DB.manualMarks.find(x=>x.kind===t.kind&&x.taskIdx===t.idx&&x.learner===learnerKey);
   if(!m) return null;
-  return {score:Number(m.score||0),total:Number(m.total||0)};
+  return {score:Number(m.score||0),total:Number(t.total||m.total||0)};
 }
 function passFail(score,total){
   let pct=window.PASS_PCT||40;
@@ -624,13 +624,24 @@ function passFail(score,total){
 }
 function saveManualMark(kind,taskIdx,learnerKey,ti,li){
   let s=document.getElementById('mmS_'+ti+'_'+li);
-  let tt=document.getElementById('mmT_'+ti+'_'+li);
-  if(!s||!tt||s.value===''||tt.value==='') return alert('Type Mark AND Total first, e.g. 7 / 10');
-  let score=Number(s.value); let total=Number(tt.value);
+  let t=getMarksheetTasks()[ti]; let total=Number(t?t.total:0);
+  if(!total) return alert('Set Total once at top of '+t.title+' first, then click Set');
+  if(!s||s.value==='') return alert('Type Mark first');
+  let score=Number(s.value);
+  if(score>total) return alert('Mark cannot be more than total '+total);
   if(!DB.manualMarks) DB.manualMarks=[];
   let old=DB.manualMarks.find(x=>x.kind===kind&&x.taskIdx===taskIdx&&x.learner===learnerKey);
   if(old){ old.score=score; old.total=total; } else { DB.manualMarks.push({kind:kind,taskIdx:taskIdx,learner:learnerKey,score:score,total:total,school:current.school}); }
   save(); alert('Saved: '+score+' / '+total); openPage('marksheet');
+}
+function setTaskTotal(ti){
+  let t=getMarksheetTasks()[ti];
+  let v=Number(document.getElementById('taskTotal_'+ti).value);
+  if(!v||v<1) return alert('Type total first, e.g. 20');
+  let arr=t.kind==='assignment'?DB.assignments:DB.pats;
+  arr[t.idx].totalMarks=v;
+  (DB.manualMarks||[]).forEach(m=>{ if(m.kind===t.kind&&m.taskIdx===t.idx) m.total=v; });
+  save(); alert(t.title+' total set to '+v+' for all learners'); openPage('marksheet');
 }
 function buildMarksheetData(){
   let tasks=getMarksheetTasks();
