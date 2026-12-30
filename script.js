@@ -209,8 +209,8 @@ function requestReset(){let u=findUser(forgotUser.value);if(!u)return alert('Use
 function card(icon,label,fn){return `<div class="menu-card" onclick="${fn}"><span class="icon">${icon}</span><span>${label}</span></div>`}
 function renderDash(){
 let ag=document.getElementById('adminGrid'),lg=document.getElementById('learnerGrid');ag.innerHTML='';lg.innerHTML='';
-if(current.role==='admin') ag.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
-else lg.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
+if(current.role==='admin') ag.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Create Quiz',`openPage('quiz')`)+card('📚','Create Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('📊','Marksheet',`window.msGrade='';window.msOpen='';openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
+else lg.innerHTML=card('📚','Timetable',`openPage('timetable')`)+card('📄','Content',`openPage('content')`)+card('📝','Quiz',`openPage('quiz')`)+card('📚','Assignment',`openPage('assignment')`)+card('📢','Announcements',`openPage('announce')`)+card('❓','Ask Question',`openPage('questions')`)+card('📊','Marksheet',`window.msGrade='';window.msOpen='';openPage('marksheet')`)+card('📝','Notes',`openPage('notes')`)+card('✅','Attendance',`openPage('attendance')`)+card('📁','PAT',`openPage('pat')`);
 updateChatBadge();
 }
 function backToDash(){contentPage.classList.add('hidden');dashPage.classList.remove('hidden')}
@@ -374,39 +374,54 @@ a.innerHTML='<div class="card"><h2>Chat - Share Ideas</h2><p>Reply to any messag
 }
 if(p==='marksheet'){
 let tasks=getMarksheetTasks();
+let msG=current.role==='learner'?current.grade:window.msGrade;if(msG)tasks=tasks.filter(t=>{let src=t.kind==='quiz'?DB.quizzes[t.idx]:t.kind==='assignment'?DB.assignments[t.idx]:DB.pats[t.idx];let gs=(src&&src.grades)||(src&&src.grade?[src.grade]:[]);return !gs.length||gs.includes(msG)||gs.includes('All Grades');});else if(current.role!=='learner')tasks=[];
 let rows=current.role==='learner'?[current]:myLearners().filter(l=>{let mg=getUserGrades(current);if(mg.includes('All Grades'))return true;return mg.includes(l.grade);});
 rows.sort((a,b)=>(((a.surname||'')+' '+(a.name||'')).toLowerCase()).localeCompare(((b.surname||'')+' '+(b.name||'')).toLowerCase()));
-let data=rows.map((l,li)=>{
-  let cells=tasks.map(t=>getTaskMark(t,ukey(l)));
-  let ts=cells.reduce((a,c)=>a+(c?c.score:0),0);
-  let tt=cells.reduce((a,c)=>a+(c?c.total:0),0);
-  return {learner:l,li:li,cells:cells,ts:ts,tt:tt};
-});
 let gradeOrder=g=>g==='Grade 10'?1:g==='Grade 11'?2:g==='Grade 12'?3:99;
-data.sort((a,b)=>gradeOrder(a.learner.grade)-gradeOrder(b.learner.grade));
-let head=`<tr><th>Surname and Name</th>${tasks.map((t,ti)=>`<th>${t.title}<br><small>Total: ${t.total||0}</small>${current.role!=='learner'&&t.kind!=='quiz'?`<br><input id="taskTotal_${ti}" type="number" value="${t.total||''}" placeholder="Set total" style="width:65px"> <button onclick="setTaskTotal(${ti})">Set</button>`:''}</th>${current.role==='learner'?'<th>Result</th>':''}`).join('')}<th>Total Marks</th></tr>`;
-let lastGrade='';
-let body=data.map(r=>{
-  let gradeHead='';
-  let isNewGrade=(r.learner.grade!==lastGrade);
-  if(isNewGrade){
-    lastGrade=r.learner.grade;
-    gradeHead=`<tr><td colspan="99" style="background:#1e40af;color:#fff;font-weight:bold;text-align:left">📚 ${lastGrade||'No Grade'}</td></tr>`;
-  }
-  let tds=r.cells.map((c,ti)=>{
-    let t=tasks[ti];
-    if(!c){
-      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td>`;
-      return current.role==='learner'?`<td>-</td><td>-</td>`:`<td>-</td>`;
-        }
-    let pf=passFail(c.score,c.total);
-    let cls=pf==='Pass'?'color:green;font-weight:bold':'color:red;font-weight:bold';
-    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td>`;
-    return current.role==='learner'?`<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`:`<td>${c.score} / ${c.total}</td>`;
-    }).join('');
-  return (isNewGrade?gradeHead+head:'')+`<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
+rows.sort((a,b)=>gradeOrder(a.grade)-gradeOrder(b.grade));
+if(current.role!=='learner'&&window.msGrade)rows=rows.filter(l=>l.grade===window.msGrade);
+window.toggleMs=function(id){let el=document.getElementById(id);let was=el.style.display!=='none';document.querySelectorAll('.msTable').forEach(x=>x.style.display='none');el.style.display=was?'none':'block';window.msOpen=was?'':id;};
+let pct=(s,t)=>t?Math.round(s/t*100)+'%':'-';
+let res=(s,t,p)=>{if(!t)return '-';let r=(s/t*100)>=(p||40)?'Pass':'Fail';return `<span style="color:${r==='Pass'?'green':'red'};font-weight:bold">${r}</span>`;};
+window.setPassPct=function(kind,idx,inputId){let v=Number(document.getElementById(inputId).value);if(isNaN(v)||v<0||v>100)return alert('Pass percentage must be 0 to 100');if(kind==='patAll')DB.patPassPct=v;else if(kind.startsWith('combined_')){if(!DB.combinedPassPct||typeof DB.combinedPassPct!=='object')DB.combinedPassPct={};DB.combinedPassPct[kind.slice(9)]=v;}else if(kind==='combined')DB.combinedPassPct=v;else{let arr=kind==='quiz'?DB.quizzes:kind==='assignment'?DB.assignments:DB.pats;arr[idx].passPct=v;}save();alert('Pass percentage set to '+v+'%');openPage('marksheet');};
+let passBox=(kind,idx,val,inputId)=>current.role==='learner'?`<p>Pass Percentage: <b>${val}%</b></p>`:`<p>Pass Percentage: <input id="${inputId}" type="number" value="${val}" style="width:60px;text-align:center"> % <button onclick="setPassPct('${kind}',${idx},'${inputId}')">Set</button></p>`;
+let nameCell=l=>`<td>${l.surname||''} ${l.name||''}</td>`;
+let markCell=(t,ti,l,li)=>{
+  let c=getTaskMark(t,ukey(l));
+  if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat'))
+    return `<td><input id="mmS_${ti}_${li}" type="number" value="${c?c.score:''}" placeholder="Mark" style="width:55px;text-align:center" onchange="window.msOpen=this.closest('.msTable').id;saveManualMark('${t.kind}',${t.idx},'${ukey(l)}',${ti},${li})"></td>`;
+  return `<td>${c?c.score:'-'}</td>`;
+};
+let buttons='',tables='';
+tasks.forEach((t,ti)=>{
+  if(t.kind==='pat')return;
+  let id='msTable_'+ti;
+  buttons+=`<button onclick="toggleMs('${id}')">${t.title}</button> `;
+  let body=rows.map((l,li)=>{let c=getTaskMark(t,ukey(l));return `<tr>${nameCell(l)}${markCell(t,ti,l,li)}<td>${c?pct(c.score,t.total):'-'}</td><td>${c?res(c.score,t.total,t.passPct):'-'}</td></tr>`;}).join('');
+tables+=`<div class="msTable" id="${id}" style="display:${window.msOpen===id?'block':'none'}"><h3>${t.title}</h3>${passBox(t.kind,t.idx,t.passPct,'pass_'+ti)}<div style="overflow-x:auto"><table><tr><th>Surname and Name</th><th>Mark<br><small>Total: ${t.total||0}</small></th><th>Percentage</th><th>Result</th></tr>${body}</table></div></div>`;
+});
+let patTasks=tasks.map((t,ti)=>({t:t,ti:ti})).filter(x=>x.t.kind==='pat');
+let patTotal=patTasks.reduce((a,x)=>a+(x.t.total||0),0);
+if(patTasks.length){
+  let id='msTable_pat';
+  buttons+=`<button onclick="toggleMs('${id}')">PAT</button> `;
+  let body=rows.map((l,li)=>{
+    let s=patTasks.reduce((a,x)=>{let c=getTaskMark(x.t,ukey(l));return a+(c?c.score:0);},0);
+    let has=patTasks.some(x=>getTaskMark(x.t,ukey(l)));
+return `<tr>${nameCell(l)}${patTasks.map(x=>markCell(x.t,x.ti,l,li)).join('')}<td><b>${has?s:'-'}</b></td><td>${has?pct(s,patTotal):'-'}</td><td>${has?res(s,patTotal,DB.patPassPct):'-'}</td></tr>`;
+  }).join('');
+  tables+=`<div class="msTable" id="${id}" style="display:${window.msOpen===id?'block':'none'}"><h3>PAT</h3>${passBox('patAll',0,DB.patPassPct==null?40:DB.patPassPct,'pass_patAll')}<div style="overflow-x:auto"><table><tr><th>Surname and Name</th>${patTasks.map(x=>`<th>${x.t.title}<br><small>Total: ${x.t.total||0}</small></th>`).join('')}<th>PAT Total<br><small>Total: ${patTotal}</small></th><th>Percentage</th><th>Result</th></tr>${body}</table></div></div>`;
+}
+let grandTotal=tasks.reduce((a,t)=>a+(t.total||0),0);
+if(msG)buttons+=`<button class="dark" onclick="toggleMs('msTable_all')">All Tasks Combined - ${msG}</button>`;
+let allBody=rows.map(l=>{
+  let cells=tasks.filter(t=>t.kind!=='pat').map(t=>{let c=getTaskMark(t,ukey(l));return `<td>${c?c.score:'-'}</td>`;}).join('');
+  let patScore=patTasks.reduce((a,x)=>{let c=getTaskMark(x.t,ukey(l));return a+(c?c.score:0);},0);
+  let ts=tasks.reduce((a,t)=>{let c=getTaskMark(t,ukey(l));return a+(c?c.score:0);},0);
+return `<tr>${nameCell(l)}${cells}${patTasks.length?`<td>${patScore}</td>`:''}<td><b>${ts}</b></td><td>${pct(ts,grandTotal)}</td><td>${res(ts,grandTotal,(DB.combinedPassPct&&typeof DB.combinedPassPct==='object'&&DB.combinedPassPct[msG]!=null)?DB.combinedPassPct[msG]:(typeof DB.combinedPassPct==='number'?DB.combinedPassPct:40))}</td></tr>`;
 }).join('');
-a.innerHTML=`<div class="card"><h2>${current.school}</h2><p><font face=:algerian">Grade</font></p><div style="overflow-x:auto"><table><tr>${body}</table></div>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
+if(msG)tables+=`<div class="msTable" id="msTable_all" style="display:${window.msOpen==='msTable_all'?'block':'none'}"><h3>All Tasks Combined - ${msG}</h3>${passBox('combined_'+msG,0,(DB.combinedPassPct&&typeof DB.combinedPassPct==='object'&&DB.combinedPassPct[msG]!=null)?DB.combinedPassPct[msG]:(typeof DB.combinedPassPct==='number'?DB.combinedPassPct:40),'pass_combined')}<div style="overflow-x:auto"><table><tr><th>Surname and Name</th>${tasks.filter(t=>t.kind!=='pat').map(t=>`<th>${t.title}<br><small>Total: ${t.total||0}</small></th>`).join('')}${patTasks.length?`<th>PAT<br><small>Total: ${patTotal}</small></th>`:''}<th>Total Marks<br><small>Total: ${grandTotal}</small></th><th>Percentage</th><th>Result</th></tr>${allBody}</table></div></div>`;
+a.innerHTML=`<div class="card"><h2>${current.school} - Marksheet${window.msGrade&&current.role!=='learner'?' - '+window.msGrade:''}</h2><p>${current.role!=='learner'&&!window.msGrade?'Click a grade':'Click a task to open its table'}</p>${current.role!=='learner'?['Grade 10','Grade 11','Grade 12'].map(g=>`<button class="${window.msGrade===g?'dark':''}" onclick="window.msGrade='${g}';window.msOpen='';openPage('marksheet')">${g}</button>`).join(' ')+'<br><br>':''}${buttons}${tables}<br>${current.role!=='learner'&&window.msGrade?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
 }
 if(p==='reset'){
 let list=DB.resets.filter(r=>sameSchool(r.school,current.school));
@@ -595,10 +610,10 @@ learners.forEach((l,i)=>{DB.attendance.push({learner:uname(l),school:current.sch
 }
 function getMarksheetTasks(){
   let list=[];
-  (DB.quizzes||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'quiz',idx:i,title:q.title||'Quiz',appear:q.appear||'',createdAt:q.createdAt||0,total:(q.questions||[]).reduce((a,qq)=>a+Number(qq.marks||1),0)}); });
-  (DB.assignments||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'assignment',idx:i,title:q.title||'Assignment',appear:q.appear||'',createdAt:q.createdAt||0,total:Number(q.totalMarks||0)}); });
-  (DB.pats||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'pat',idx:i,title:q.title||'PAT',appear:q.appear||'',createdAt:q.createdAt||0,total:Number(q.totalMarks||0)}); });
-    list.sort((a,b)=>{
+  (DB.quizzes||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'quiz',idx:i,title:q.title||'Quiz',appear:q.appear||'',createdAt:q.createdAt||0,passPct:Number(q.passPct||40),total:(q.questions||[]).reduce((a,qq)=>a+Number(qq.marks||1),0)}); });
+  (DB.assignments||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'assignment',idx:i,title:q.title||'Assignment',appear:q.appear||'',createdAt:q.createdAt||0,passPct:Number(q.passPct||40),total:Number(q.totalMarks||0)}); });
+  (DB.pats||[]).forEach((q,i)=>{ if(sameSchool(q.school,current.school)) list.push({kind:'pat',idx:i,title:q.title||'PAT',appear:q.appear||'',createdAt:q.createdAt||0,passPct:Number(q.passPct||40),total:Number(q.totalMarks||0)}); });
+      list.sort((a,b)=>{
     let ca=a.createdAt||0, cb=b.createdAt||0;
     if(ca&&cb&&ca!==cb) return ca-cb;
     if(a.appear!==b.appear) return (a.appear||'').localeCompare(b.appear||'');
