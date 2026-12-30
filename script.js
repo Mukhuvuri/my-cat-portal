@@ -384,7 +384,7 @@ let data=rows.map((l,li)=>{
 });
 let gradeOrder=g=>g==='Grade 10'?1:g==='Grade 11'?2:g==='Grade 12'?3:99;
 data.sort((a,b)=>gradeOrder(a.learner.grade)-gradeOrder(b.learner.grade));
-let head=`<tr><th>Surname and Name</th>${tasks.map((t,ti)=>`<th>${t.title}<br><small>Total: ${t.total||0}</small>${current.role!=='learner'&&t.kind!=='quiz'?`<br><input id="taskTotal_${ti}" type="number" value="${t.total||''}" placeholder="Set total" style="width:65px"> <button onclick="setTaskTotal(${ti})">Set</button>`:''}</th><th>Result</th>`).join('')}<th>Total Marks</th></tr>`;
+let head=`<tr><th>Surname and Name</th>${tasks.map((t,ti)=>`<th>${t.title}<br><small>Total: ${t.total||0}</small>${current.role!=='learner'&&t.kind!=='quiz'?`<br><input id="taskTotal_${ti}" type="number" value="${t.total||''}" placeholder="Set total" style="width:65px"> <button onclick="setTaskTotal(${ti})">Set</button>`:''}</th>${current.role==='learner'?'<th>Result</th>':''}`).join('')}<th>Total Marks</th></tr>`;
 let lastGrade='';
 let body=data.map(r=>{
   let gradeHead='';
@@ -396,14 +396,14 @@ let body=data.map(r=>{
   let tds=r.cells.map((c,ti)=>{
     let t=tasks[ti];
     if(!c){
-      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td>-</td>`;
-            return `<td>-</td><td>-</td>`;
-    }
+      if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" placeholder="Mark" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td>`;
+      return current.role==='learner'?`<td>-</td><td>-</td>`:`<td>-</td>`;
+        }
     let pf=passFail(c.score,c.total);
     let cls=pf==='Pass'?'color:green;font-weight:bold':'color:red;font-weight:bold';
-    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td><td style="${cls}">${pf}</td>`;
-        return `<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`;
-  }).join('');
+    if(current.role!=='learner'&&(t.kind==='assignment'||t.kind==='pat')) return `<td><input id="mmS_${ti}_${r.li}" type="number" value="${c.score}" style="width:55px"> / ${t.total||0} <button onclick="saveManualMark('${t.kind}',${t.idx},'${ukey(r.learner)}',${ti},${r.li})">Save</button></td>`;
+    return current.role==='learner'?`<td>${c.score} / ${c.total}</td><td style="${cls}">${pf}</td>`:`<td>${c.score} / ${c.total}</td>`;
+    }).join('');
   return (isNewGrade?gradeHead+head:'')+`<tr><td>${r.learner.surname+' '+r.learner.name}</td>${tds}<td><b>${r.ts} / ${r.tt}</b></td></tr>`;
 }).join('');
 a.innerHTML=`<div class="card"><h2>${current.school}</h2><p><font face=:algerian">Grade</font></p><div style="overflow-x:auto"><table><tr>${body}</table></div>${current.role!=='learner'?`<button onclick="downloadMarksheet('print')">🖨️ Print</button><button class="dark" onclick="downloadMarksheet('pdf')">⬇ Download PDF</button><button class="dark" onclick="downloadMarksheet('excel')">⬇ Download Excel</button>`:''}</div>`;
